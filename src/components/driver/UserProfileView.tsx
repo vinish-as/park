@@ -16,14 +16,18 @@ import {
   LogOut,
   Users,
   Layers,
+  RefreshCw,
 } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
-import { VehicleType } from '../../types';
-import { Language, getLocalizedUserName } from '../../utils/translations';
+import { getLocalizedUserName } from '../../utils/translations';
 import { AuthPage } from './AuthPage';
 import { VehicleTypesManagerModal } from '../common/VehicleTypesManagerModal';
 
-export const UserProfileView: React.FC = () => {
+interface UserProfileViewProps {
+  onSwitchPortal?: () => void;
+}
+
+export const UserProfileView: React.FC<UserProfileViewProps> = ({ onSwitchPortal }) => {
   const {
     user,
     isAuthenticated,
@@ -77,54 +81,61 @@ export const UserProfileView: React.FC = () => {
   };
 
   return (
-    <div className="max-w-md mx-auto p-4 space-y-4 pb-20 animate-fade-in">
+    <div className="max-w-md mx-auto p-4 space-y-4 pb-20 animate-fade-in font-sans">
       {/* Profile Header Card */}
-      <div className="p-5 rounded-3xl bg-gradient-to-br from-[#0C1527] via-[#14233D] to-[#0C1527] text-white shadow-xl border border-cyan-500/30 relative overflow-hidden">
-        <div className="flex items-center gap-3">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 text-black flex items-center justify-center text-xl font-extrabold font-display shadow-lg">
-            {localizedName.split(' ').map((n) => n[0]).join('')}
+      <div className="p-5 rounded-[16px] bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155] shadow-sm text-[#0B1F3A] dark:text-[#F1F5F9] space-y-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-13 h-13 rounded-[14px] bg-[#0E9F8E] dark:bg-[#14B8A6] text-white flex items-center justify-center text-lg font-medium shadow-sm">
+            {localizedName.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h3 className="font-display font-bold text-lg text-white">{localizedName}</h3>
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <h3 className="text-[18px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9] truncate">
+                {localizedName}
+              </h3>
+              <ShieldCheck className="w-4 h-4 text-[#0E9F8E] dark:text-[#14B8A6] shrink-0" />
             </div>
-            <p className="text-xs text-slate-300 font-mono">{user.phone}</p>
-            <p className="text-[11px] text-slate-400">{user.email}</p>
+            <p className="text-[13px] text-[#5B6B7C] dark:text-[#94A3B8] font-mono">{user.phone}</p>
+            <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8] truncate">{user.email}</p>
           </div>
         </div>
 
         {/* Aadhaar e-KYC Badge */}
-        <div className="mt-3 p-2.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <div>
-              <span className="text-[10px] text-emerald-300 font-semibold block">
-                UIDAI Aadhaar Verified
-              </span>
-              <span className="font-bold text-white text-xs">
-                {localizedAadhaarName}
-              </span>
+        {user.isAadhaarVerified && (
+          <div className="p-3 rounded-[12px] bg-[#0E9F8E]/10 border border-[#0E9F8E]/25 flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#0E9F8E] dark:text-[#14B8A6]" />
+              <div>
+                <span className="text-[11px] text-[#0E9F8E] dark:text-[#14B8A6] font-medium block">
+                  UIDAI Aadhaar Verified
+                </span>
+                <span className="font-medium text-[#0B1F3A] dark:text-[#F1F5F9] text-[13px]">
+                  {localizedAadhaarName}
+                </span>
+              </div>
             </div>
+            <span className="font-mono text-[11px] text-[#0E9F8E] dark:text-[#14B8A6] bg-white dark:bg-[#1E293B] px-2 py-0.5 rounded-[6px] border border-[#0E9F8E]/30">
+              Verified ✓
+            </span>
           </div>
-          <span className="font-mono text-[10px] text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded">
-            {user.aadhaarNumber ? `Aadhaar: ${user.aadhaarNumber}` : 'ID Linked ✓'}
-          </span>
-        </div>
+        )}
 
         {/* Wallet Balance Strip */}
-        <div className="mt-3 pt-3 border-t border-white/15 flex items-center justify-between">
+        <div className="pt-3 border-t border-[#DDE5EC] dark:border-[#334155] flex items-center justify-between">
           <div>
-            <span className="text-[10px] text-slate-400 block uppercase tracking-wider font-semibold">
+            <span className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8] block">
               {t.walletBalance}
             </span>
-            <span className="font-mono font-bold text-xl text-[#00E5FF]">₹{user.walletBalance}</span>
+            <span className="font-medium text-[22px] text-[#0E9F8E] dark:text-[#14B8A6]">
+              ₹{user.walletBalance}
+            </span>
           </div>
           <button
+            type="button"
             onClick={() => setShowTopupModal(true)}
-            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs font-bold shadow-md active:scale-95 transition-all"
+            className="min-h-[40px] px-3.5 py-1.5 rounded-[12px] bg-[#0E9F8E] hover:bg-[#0B7F72] text-white text-[13px] font-medium shadow-sm active:scale-95 transition-all"
           >
-            + Top-up
+            + Top up
           </button>
         </div>
       </div>
@@ -132,21 +143,22 @@ export const UserProfileView: React.FC = () => {
       {/* Vehicle Garage Section */}
       <div className="space-y-2">
         <div className="flex items-center justify-between px-1">
-          <h4 className="font-display font-bold text-sm text-[#12213A] dark:text-white">
+          <h4 className="text-[16px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9]">
             {t.myVehicles}
           </h4>
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => setShowTypesModal(true)}
-              className="text-xs font-semibold text-slate-500 hover:text-[#2E9CCA] dark:hover:text-[#00E5FF] flex items-center gap-1 transition-colors"
-              title="Manage vehicle categories and stored data"
+              className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8] hover:text-[#0E9F8E] flex items-center gap-1 transition-colors"
             >
-              <Layers className="w-3.5 h-3.5 text-[#2E9CCA]" />
-              <span>Types & Data</span>
+              <Layers className="w-3.5 h-3.5" />
+              <span>Types</span>
             </button>
             <button
+              type="button"
               onClick={() => setShowAddVehicleModal(true)}
-              className="text-xs font-semibold text-[#1D4E8F] dark:text-[#2E9CCA] flex items-center gap-1 hover:underline"
+              className="text-[13px] font-medium text-[#0E9F8E] dark:text-[#14B8A6] flex items-center gap-1 hover:underline"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{t.addVehicle}</span>
@@ -162,18 +174,18 @@ export const UserProfileView: React.FC = () => {
               <div
                 key={v.id}
                 onClick={() => setSelectedVehicleId(v.id)}
-                className={`p-3.5 rounded-2xl bg-white dark:bg-[#162235] border transition-all cursor-pointer flex items-center justify-between shadow-sm ${
+                className={`p-3.5 rounded-[16px] bg-white dark:bg-[#1E293B] border transition-all cursor-pointer flex items-center justify-between shadow-sm ${
                   isSelected
-                    ? 'border-[#2E9CCA] ring-2 ring-[#2E9CCA]/20'
-                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                    ? 'border-[#0E9F8E] dark:border-[#14B8A6] ring-1 ring-[#0E9F8E]'
+                    : 'border-[#DDE5EC] dark:border-[#334155] hover:border-slate-300'
                 }`}
               >
                 <div className="flex items-center gap-3">
                   <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                    className={`w-10 h-10 rounded-[12px] flex items-center justify-center ${
                       isSelected
-                        ? 'bg-[#2E9CCA]/20 text-[#1D4E8F] dark:text-[#2E9CCA]'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                        ? 'bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6]'
+                        : 'bg-[#F5F8FA] dark:bg-[#0F172A] text-[#5B6B7C] dark:text-[#94A3B8]'
                     }`}
                   >
                     {v.type === 'bike' ? <Bike className="w-5 h-5" /> : <Car className="w-5 h-5" />}
@@ -181,21 +193,21 @@ export const UserProfileView: React.FC = () => {
 
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-sm text-[#12213A] dark:text-white">
+                      <span className="font-mono font-medium text-[14px] text-[#0B1F3A] dark:text-[#F1F5F9]">
                         {v.plateNumber}
                       </span>
                       {v.isEV && (
-                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center gap-0.5">
+                        <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-[6px] bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6] flex items-center gap-0.5">
                           <Zap className="w-2.5 h-2.5" /> EV
                         </span>
                       )}
                       {isSelected && (
-                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-600">
+                        <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-[6px] bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6]">
                           Active
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500">{v.nickname}</p>
+                    <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8]">{v.nickname}</p>
                   </div>
                 </div>
 
@@ -207,10 +219,10 @@ export const UserProfileView: React.FC = () => {
                         e.stopPropagation();
                         removeVehicle(v.id);
                       }}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      className="p-1.5 rounded-[8px] text-[#5B6B7C] hover:text-[#E5484D] hover:bg-[#F5F8FA] dark:hover:bg-[#0F172A] transition-colors"
                       title="Remove vehicle"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   )}
                 </div>
@@ -221,102 +233,88 @@ export const UserProfileView: React.FC = () => {
       </div>
 
       {/* App Preferences & Settings */}
-      <div className="p-4 rounded-3xl bg-white dark:bg-[#162235] border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-xs">
-        <h4 className="font-display font-bold text-xs uppercase tracking-wider text-slate-400">
+      <div className="p-4 rounded-[16px] bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155] shadow-sm space-y-3.5">
+        <h4 className="text-[12px] uppercase tracking-wider font-medium text-[#5B6B7C] dark:text-[#94A3B8]">
           Preferences & Controls
         </h4>
 
-        {/* Language Selection: 4 Primary Option Buttons (Kannada, English, Tamil, Hindi) */}
+        {/* Language Selection: 4 Primary Option Buttons */}
         <div className="space-y-2 py-1">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-              <Globe className="w-4 h-4 text-[#00E5FF]" />
-              <span className="font-semibold">App Language</span>
+            <div className="flex items-center gap-2 text-[#0B1F3A] dark:text-[#F1F5F9]">
+              <Globe className="w-4 h-4 text-[#0E9F8E] dark:text-[#14B8A6]" />
+              <span className="text-[14px] font-medium">App Language</span>
             </div>
-            <span className="text-[10px] text-cyan-500 font-mono font-bold uppercase">
-              Selected: {language}
+            <span className="text-[11px] text-[#0E9F8E] dark:text-[#14B8A6] font-mono uppercase">
+              {language}
             </span>
           </div>
 
-          {/* 4 Option Buttons */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-2xl bg-slate-100 dark:bg-[#10192A] border border-slate-200 dark:border-slate-800">
-            {/* Kannada Option */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-[12px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155]">
             <button
               type="button"
               onClick={() => setLanguage('kn')}
-              className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              className={`min-h-[40px] py-1.5 px-2 rounded-[10px] text-[12px] font-medium transition-colors ${
                 language === 'kn'
-                  ? 'bg-gradient-to-r from-amber-500 to-red-600 text-white shadow-md ring-1 ring-amber-300'
-                  : 'bg-white dark:bg-[#15233B] text-slate-700 dark:text-slate-200 hover:border-cyan-400 border border-transparent'
+                  ? 'bg-white dark:bg-[#1E293B] text-[#0B1F3A] dark:text-[#F1F5F9] shadow-sm border border-[#DDE5EC] dark:border-[#334155]'
+                  : 'text-[#5B6B7C] dark:text-[#94A3B8] hover:text-[#0B1F3A]'
               }`}
             >
-              <span>🇮🇳</span>
-              <span>ಕನ್ನಡ (KN)</span>
-              {language === 'kn' && <span className="text-[10px]">✓</span>}
+              ಕನ್ನಡ (KN)
             </button>
-
-            {/* English Option */}
             <button
               type="button"
               onClick={() => setLanguage('en')}
-              className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              className={`min-h-[40px] py-1.5 px-2 rounded-[10px] text-[12px] font-medium transition-colors ${
                 language === 'en'
-                  ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md ring-1 ring-cyan-300'
-                  : 'bg-white dark:bg-[#15233B] text-slate-700 dark:text-slate-200 hover:border-cyan-400 border border-transparent'
+                  ? 'bg-white dark:bg-[#1E293B] text-[#0B1F3A] dark:text-[#F1F5F9] shadow-sm border border-[#DDE5EC] dark:border-[#334155]'
+                  : 'text-[#5B6B7C] dark:text-[#94A3B8] hover:text-[#0B1F3A]'
               }`}
             >
-              <span>🇬🇧</span>
-              <span>English (EN)</span>
-              {language === 'en' && <span className="text-[10px]">✓</span>}
+              English (EN)
             </button>
-
-            {/* Tamil Option */}
             <button
               type="button"
               onClick={() => setLanguage('ta')}
-              className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              className={`min-h-[40px] py-1.5 px-2 rounded-[10px] text-[12px] font-medium transition-colors ${
                 language === 'ta'
-                  ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-md ring-1 ring-emerald-300'
-                  : 'bg-white dark:bg-[#15233B] text-slate-700 dark:text-slate-200 hover:border-cyan-400 border border-transparent'
+                  ? 'bg-white dark:bg-[#1E293B] text-[#0B1F3A] dark:text-[#F1F5F9] shadow-sm border border-[#DDE5EC] dark:border-[#334155]'
+                  : 'text-[#5B6B7C] dark:text-[#94A3B8] hover:text-[#0B1F3A]'
               }`}
             >
-              <span>🇮🇳</span>
-              <span>தமிழ் (TA)</span>
-              {language === 'ta' && <span className="text-[10px]">✓</span>}
+              தமிழ் (TA)
             </button>
-
-            {/* Hindi Option */}
             <button
               type="button"
               onClick={() => setLanguage('hi')}
-              className={`py-2 px-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              className={`min-h-[40px] py-1.5 px-2 rounded-[10px] text-[12px] font-medium transition-colors ${
                 language === 'hi'
-                  ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-md ring-1 ring-orange-300'
-                  : 'bg-white dark:bg-[#15233B] text-slate-700 dark:text-slate-200 hover:border-cyan-400 border border-transparent'
+                  ? 'bg-white dark:bg-[#1E293B] text-[#0B1F3A] dark:text-[#F1F5F9] shadow-sm border border-[#DDE5EC] dark:border-[#334155]'
+                  : 'text-[#5B6B7C] dark:text-[#94A3B8] hover:text-[#0B1F3A]'
               }`}
             >
-              <span>🇮🇳</span>
-              <span>हिंदी (HI)</span>
-              {language === 'hi' && <span className="text-[10px]">✓</span>}
+              हिंदी (HI)
             </button>
           </div>
         </div>
 
-        {/* Dark Mode */}
+        {/* Section 5: Dark Theme manual switch */}
         <div className="flex items-center justify-between py-1">
-          <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-            {user.darkMode ? <Moon className="w-4 h-4 text-purple-400" /> : <Sun className="w-4 h-4 text-amber-500" />}
-            <span>Dark Theme</span>
+          <div className="flex items-center gap-2 text-[#0B1F3A] dark:text-[#F1F5F9]">
+            {user.darkMode ? <Moon className="w-4 h-4 text-[#F5A524]" /> : <Sun className="w-4 h-4 text-[#5B6B7C]" />}
+            <span className="text-[14px] font-medium">Dark Mode (Teal Accent)</span>
           </div>
           <button
+            type="button"
             onClick={toggleDarkMode}
-            className={`w-11 h-6 rounded-full transition-colors relative ${
-              user.darkMode ? 'bg-[#2E9CCA]' : 'bg-slate-200'
+            className={`w-12 h-6 rounded-full transition-colors relative ${
+              user.darkMode ? 'bg-[#14B8A6]' : 'bg-[#DDE5EC]'
             }`}
+            aria-label="Toggle dark mode"
           >
             <span
-              className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${
-                user.darkMode ? 'translate-x-5' : ''
+              className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${
+                user.darkMode ? 'translate-x-6' : ''
               }`}
             />
           </button>
@@ -324,158 +322,158 @@ export const UserProfileView: React.FC = () => {
 
         {/* Biometric Toggle */}
         <div className="flex items-center justify-between py-1">
-          <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-            <Fingerprint className="w-4 h-4 text-[#2FAE7B]" />
-            <span>Biometric Quick-Unlock</span>
+          <div className="flex items-center gap-2 text-[#0B1F3A] dark:text-[#F1F5F9]">
+            <Fingerprint className="w-4 h-4 text-[#0E9F8E] dark:text-[#14B8A6]" />
+            <span className="text-[14px] font-medium">Biometric Quick-Unlock</span>
           </div>
-          <span className="text-[11px] font-semibold text-[#2FAE7B]">Active</span>
+          <span className="text-[12px] font-medium text-[#0E9F8E] dark:text-[#14B8A6]">
+            Active
+          </span>
         </div>
 
         {/* Reset Demo Data */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div className="pt-2 border-t border-[#DDE5EC] dark:border-[#334155]">
           <button
+            type="button"
             onClick={() => {
               if (confirm('Reset mock demo data back to clean pilot state?')) {
                 resetToDefaults();
               }
             }}
-            className="w-full py-2 rounded-xl text-slate-500 hover:text-rose-500 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors flex items-center justify-center gap-1.5 font-semibold text-xs"
+            className="w-full min-h-[40px] py-2 rounded-[12px] text-[#5B6B7C] hover:text-[#E5484D] hover:bg-[#F5F8FA] dark:hover:bg-[#0F172A] transition-colors flex items-center justify-center gap-1.5 text-[13px] font-medium"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset Demo Data to Initial Pilot State</span>
+            <span>Reset Demo Data to Initial State</span>
           </button>
         </div>
       </div>
 
       {/* Driver Account & Auth Management Card */}
-      <div className="p-4 rounded-3xl bg-white dark:bg-[#162235] border border-slate-200 dark:border-slate-800 shadow-sm space-y-3 text-xs">
+      <div className="p-4 rounded-[16px] bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155] shadow-sm space-y-3">
         <div className="flex items-center justify-between">
-          <h4 className="font-display font-bold text-xs uppercase tracking-wider text-slate-400">
-            Driver Authentication & Account
+          <h4 className="text-[12px] uppercase tracking-wider font-medium text-[#5B6B7C] dark:text-[#94A3B8]">
+            Account & Session
           </h4>
           <span
-            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+            className={`text-[11px] font-medium px-2 py-0.5 rounded-[6px] ${
               isAuthenticated
-                ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40'
-                : 'bg-amber-50 text-amber-600 dark:bg-amber-950/40'
+                ? 'bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6]'
+                : 'bg-[#F5A524]/10 text-[#F5A524]'
             }`}
           >
             {isAuthenticated ? '● Authenticated' : '○ Guest Session'}
           </span>
         </div>
 
-        <div className="p-2.5 rounded-2xl bg-slate-50 dark:bg-[#12213A] border border-slate-200 dark:border-slate-700/80 flex items-center justify-between">
-          <div>
-            <p className="font-bold text-xs text-[#12213A] dark:text-white">{user.name}</p>
-            <p className="text-[10px] text-slate-500 font-mono">{user.phone} · {user.email}</p>
+        <div className="p-3 rounded-[12px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155] flex items-center justify-between">
+          <div className="min-w-0">
+            <p className="font-medium text-[14px] text-[#0B1F3A] dark:text-[#F1F5F9] truncate">{user.name}</p>
+            <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8] font-mono">{user.phone}</p>
           </div>
-          <span className="text-[10px] text-slate-400 font-medium">
-            Member: {user.memberSince || 'Active'}
+          <span className="text-[11px] text-[#5B6B7C] dark:text-[#94A3B8]">
+            Member: Active
           </span>
         </div>
 
-        <div className="flex gap-2">
-          <button
-            onClick={() => {
-              setAuthInitialMode('signin');
-              setShowAuthModal(true);
-            }}
-            className="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-[#1E2D48] dark:hover:bg-[#253757] text-[#12213A] dark:text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
-          >
-            <Users className="w-3.5 h-3.5 text-[#2E9CCA]" />
-            <span>Switch / Sign In</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setAuthInitialMode('signup');
-              setShowAuthModal(true);
-            }}
-            className="flex-1 py-2.5 px-3 rounded-xl bg-[#2E9CCA] hover:bg-[#2587b0] text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors shadow-sm"
-          >
-            <LogIn className="w-3.5 h-3.5" />
-            <span>Sign Up New</span>
-          </button>
-
-          {isAuthenticated && (
+        {/* Account Actions & Prominent Log Out */}
+        <div className="space-y-2.5 pt-2 border-t border-[#DDE5EC] dark:border-[#334155]">
+          <div className="grid grid-cols-2 gap-2">
             <button
+              type="button"
               onClick={() => {
-                if (confirm('Log out from current VisionPark driver account?')) {
-                  logoutUser();
-                }
+                setAuthInitialMode('signin');
+                setShowAuthModal(true);
               }}
-              className="py-2.5 px-3 rounded-xl border border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-600 dark:text-rose-400 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
-              title="Log Out"
+              className="min-h-[44px] py-2 px-3 rounded-[12px] bg-[#F5F8FA] dark:bg-[#0F172A] hover:bg-[#DDE5EC] dark:hover:bg-[#334155] text-[#0B1F3A] dark:text-[#F1F5F9] font-medium text-[13px] flex items-center justify-center gap-1.5 transition-colors border border-[#DDE5EC] dark:border-[#334155]"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Log Out</span>
+              <Users className="w-4 h-4 text-[#0E9F8E]" />
+              <span>Switch Account</span>
             </button>
-          )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setAuthInitialMode('signup');
+                setShowAuthModal(true);
+              }}
+              className="min-h-[44px] py-2 px-3 rounded-[12px] bg-[#0E9F8E] hover:bg-[#0B7F72] text-white font-medium text-[13px] flex items-center justify-center gap-1.5 transition-colors shadow-sm"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>Sign Up New</span>
+            </button>
+          </div>
+
+          {/* Prominent Full-Width Log Out Button */}
+          <button
+            type="button"
+            onClick={() => {
+              if (confirm('Log out from current VisionPark driver account?')) {
+                logoutUser();
+                if (onSwitchPortal) onSwitchPortal();
+              }
+            }}
+            className="w-full min-h-[46px] rounded-[12px] bg-[#E5484D]/10 hover:bg-[#E5484D]/20 text-[#E5484D] border border-[#E5484D]/30 font-medium text-[14px] flex items-center justify-center gap-2 transition-colors shadow-sm"
+            title="Log Out & Return to Portal"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Sign Out & Return to Portal</span>
+          </button>
         </div>
       </div>
 
       {/* Add Vehicle Modal */}
       {showAddVehicleModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="w-full max-w-sm bg-white dark:bg-[#142036] rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-700">
-            <h4 className="font-display font-bold text-base text-[#12213A] dark:text-white mb-1">
-              Add Vehicle to Garage
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in font-sans">
+          <div className="w-full max-w-sm bg-white dark:bg-[#1E293B] rounded-[20px] p-6 shadow-sm border border-[#DDE5EC] dark:border-[#334155]">
+            <h4 className="text-[18px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9] mb-1">
+              Add Vehicle
             </h4>
-            <p className="text-xs text-slate-500 mb-4">
-              Registered plates are matched automatically at gate ANPR cameras.
+            <p className="text-[13px] text-[#5B6B7C] dark:text-[#94A3B8] mb-4">
+              Plates are recognized automatically at ANPR gates.
             </p>
 
             <form onSubmit={handleAddVehicleSubmit} className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  License Plate Number
+                <label className="block text-[13px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9] mb-1">
+                  License plate number
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. KA 01 MJ 1234"
+                  placeholder="e.g. KA 19 AB 2024"
                   value={plateNumber}
                   onChange={(e) => setPlateNumber(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#12213A] font-mono text-sm font-bold uppercase focus:outline-none focus:ring-1 focus:ring-[#2E9CCA]"
+                  className="w-full p-2.5 rounded-[12px] border border-[#DDE5EC] dark:border-[#334155] bg-[#F5F8FA] dark:bg-[#0F172A] font-mono text-[14px] uppercase focus:outline-none focus:border-[#0E9F8E]"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Vehicle Nickname
+                <label className="block text-[13px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9] mb-1">
+                  Vehicle nickname
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Red City Car"
+                  placeholder="e.g. White Creta"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#12213A] text-xs focus:outline-none focus:ring-1 focus:ring-[#2E9CCA]"
+                  className="w-full p-2.5 rounded-[12px] border border-[#DDE5EC] dark:border-[#334155] bg-[#F5F8FA] dark:bg-[#0F172A] text-[14px] focus:outline-none focus:border-[#0E9F8E]"
                 />
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Vehicle Type
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowTypesModal(true)}
-                    className="text-[11px] text-[#2E9CCA] font-semibold hover:underline flex items-center gap-0.5"
-                  >
-                    + Manage Types
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-1.5 bg-slate-50 dark:bg-[#10192A] rounded-xl border border-slate-200 dark:border-slate-800">
+                <label className="block text-[13px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9] mb-1">
+                  Vehicle type
+                </label>
+                <div className="flex flex-wrap gap-1.5 p-1.5 bg-[#F5F8FA] dark:bg-[#0F172A] rounded-[12px] border border-[#DDE5EC] dark:border-[#334155]">
                   {vehicleTypes.map((type) => (
                     <button
                       key={type}
                       type="button"
                       onClick={() => setVehicleType(type)}
-                      className={`px-3 py-1.5 rounded-lg border text-xs font-bold uppercase transition-all ${
+                      className={`px-3 py-1.5 rounded-[8px] border text-[12px] font-medium uppercase transition-colors ${
                         vehicleType === type
-                          ? 'border-[#2E9CCA] bg-[#2E9CCA]/15 text-[#1D4E8F] dark:text-[#2E9CCA] shadow-sm'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          ? 'border-[#0E9F8E] bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6]'
+                          : 'border-[#DDE5EC] dark:border-[#334155] text-[#5B6B7C] dark:text-[#94A3B8] hover:bg-white dark:hover:bg-[#1E293B]'
                       }`}
                     >
                       {type}
@@ -490,10 +488,10 @@ export const UserProfileView: React.FC = () => {
                   id="ev-checkbox"
                   checked={isEV}
                   onChange={(e) => setIsEV(e.target.checked)}
-                  className="w-4 h-4 text-[#2FAE7B] rounded"
+                  className="w-4 h-4 rounded text-[#0E9F8E]"
                 />
-                <label htmlFor="ev-checkbox" className="text-xs text-slate-700 dark:text-slate-300 font-semibold">
-                  This is an Electric Vehicle (EV)
+                <label htmlFor="ev-checkbox" className="text-[13px] text-[#0B1F3A] dark:text-[#F1F5F9] font-medium">
+                  Electric vehicle (EV charging priority)
                 </label>
               </div>
 
@@ -501,13 +499,13 @@ export const UserProfileView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowAddVehicleModal(false)}
-                  className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300"
+                  className="flex-1 min-h-[44px] py-2 rounded-[12px] border border-[#DDE5EC] dark:border-[#334155] text-[13px] font-medium text-[#5B6B7C] dark:text-[#94A3B8]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2.5 rounded-xl bg-[#12213A] dark:bg-[#2E9CCA] text-white text-xs font-semibold shadow-md hover:bg-[#1D4E8F]"
+                  className="flex-1 min-h-[44px] py-2 rounded-[12px] bg-[#0E9F8E] hover:bg-[#0B7F72] text-white text-[13px] font-medium shadow-sm"
                 >
                   Save Vehicle
                 </button>
@@ -519,27 +517,30 @@ export const UserProfileView: React.FC = () => {
 
       {/* Topup Wallet Modal */}
       {showTopupModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="w-full max-w-sm bg-white dark:bg-[#142036] rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-700 text-center">
-            <div className="w-12 h-12 rounded-2xl bg-[#2E9CCA]/20 text-[#2E9CCA] mx-auto flex items-center justify-center mb-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in font-sans">
+          <div className="w-full max-w-sm bg-white dark:bg-[#1E293B] rounded-[20px] p-6 shadow-sm border border-[#DDE5EC] dark:border-[#334155] text-center space-y-4">
+            <div className="w-12 h-12 rounded-[14px] bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6] mx-auto flex items-center justify-center">
               <Wallet className="w-6 h-6" />
             </div>
-            <h4 className="font-display font-bold text-base text-[#12213A] dark:text-white mb-1">
-              Top-up VisionPark Wallet
-            </h4>
-            <p className="text-xs text-slate-500 mb-4">
-              Instant 1-tap checkout for all parking slots.
-            </p>
+            <div>
+              <h4 className="text-[18px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9]">
+                Top-up Wallet
+              </h4>
+              <p className="text-[13px] text-[#5B6B7C] dark:text-[#94A3B8] mt-0.5">
+                Instant checkout for contactless gate exit.
+              </p>
+            </div>
 
-            <div className="grid grid-cols-3 gap-2 mb-4">
+            <div className="grid grid-cols-3 gap-2">
               {[200, 500, 1000].map((amt) => (
                 <button
                   key={amt}
+                  type="button"
                   onClick={() => {
                     topUpWallet(amt);
                     setShowTopupModal(false);
                   }}
-                  className="p-3 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-[#2E9CCA] hover:bg-[#EBF7FC] dark:hover:bg-[#1E2D48] text-[#12213A] dark:text-white font-mono font-bold text-sm transition-all"
+                  className="min-h-[44px] p-2.5 rounded-[12px] border border-[#DDE5EC] dark:border-[#334155] hover:border-[#0E9F8E] text-[#0B1F3A] dark:text-[#F1F5F9] font-mono font-medium text-[14px] transition-colors"
                 >
                   +₹{amt}
                 </button>
@@ -547,8 +548,9 @@ export const UserProfileView: React.FC = () => {
             </div>
 
             <button
+              type="button"
               onClick={() => setShowTopupModal(false)}
-              className="w-full py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300"
+              className="w-full min-h-[44px] py-2 rounded-[12px] border border-[#DDE5EC] dark:border-[#334155] text-[13px] font-medium text-[#5B6B7C] dark:text-[#94A3B8]"
             >
               Cancel
             </button>
@@ -563,7 +565,7 @@ export const UserProfileView: React.FC = () => {
         initialMode={authInitialMode}
       />
 
-      {/* Manual Vehicle Types & Data Management Modal */}
+      {/* Manual Vehicle Types Modal */}
       <VehicleTypesManagerModal
         isOpen={showTypesModal}
         onClose={() => setShowTypesModal(false)}

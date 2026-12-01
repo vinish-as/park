@@ -61,114 +61,114 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white dark:bg-[#121E31] w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/75 backdrop-blur-sm animate-fade-in">
+      <div className="bg-[#1E293B] w-full max-w-[400px] rounded-[20px] shadow-2xl border border-[#334155] overflow-hidden flex flex-col max-h-[88vh] text-[#F1F5F9]">
         {/* Modal Header */}
-        <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-[#16253D]">
-          <div className="flex items-center gap-3">
+        <div className="p-3.5 border-b border-[#334155] flex items-center justify-between bg-[#0F172A]">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div
-              className={`w-10 h-10 rounded-2xl flex items-center justify-center ${
+              className={`w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 ${
                 cameraState.connected
-                  ? 'bg-emerald-500/10 text-emerald-500 ring-2 ring-emerald-500/20'
-                  : 'bg-rose-500/10 text-rose-500 ring-2 ring-rose-500/20'
+                  ? 'bg-[#22C55E]/15 text-[#22C55E] ring-1 ring-[#22C55E]/30'
+                  : 'bg-[#EF4444]/15 text-[#EF4444] ring-1 ring-[#EF4444]/30'
               }`}
             >
-              <Camera className="w-5 h-5 animate-pulse" />
+              <Camera className="w-4 h-4 animate-pulse" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-display font-bold text-lg text-slate-900 dark:text-white">
-                  Python AI Camera Telemetry
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h3 className="font-semibold text-[13.5px] text-[#F1F5F9] truncate">
+                  AI Camera Telemetry
                 </h3>
                 <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9.5px] font-bold ${
                     cameraState.connected
-                      ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
+                      ? 'bg-[#22C55E]/15 text-[#22C55E]'
+                      : 'bg-[#EF4444]/15 text-[#EF4444]'
                   }`}
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      cameraState.connected ? 'bg-emerald-500 animate-ping' : 'bg-rose-500'
+                      cameraState.connected ? 'bg-[#22C55E] animate-ping' : 'bg-[#EF4444]'
                     }`}
                   />
-                  {cameraState.connected ? 'LIVE STREAM CONNECTED' : 'OFFLINE'}
+                  {cameraState.connected ? 'ONLINE' : 'OFFLINE'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
-                Direct live slot feed from Flask WSGI server (port 5000)
+              <p className="text-[10.5px] text-[#94A3B8] truncate">
+                Flask WSGI stream (:5000)
               </p>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#334155] transition-colors shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 space-y-6 overflow-y-auto">
-          {/* Real-time Telemetry Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#16253D] border border-slate-200/80 dark:border-slate-800">
-              <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
-                <Car className="w-4 h-4 text-emerald-500" />
+        <div className="p-3.5 space-y-3.5 overflow-y-auto no-scrollbar">
+          {/* Real-time Telemetry Cards (2x2 Grid) */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="p-2.5 rounded-[12px] bg-[#0F172A] border border-[#334155]">
+              <div className="flex items-center gap-1.5 text-[#94A3B8] text-[10.5px] mb-0.5">
+                <Car className="w-3.5 h-3.5 text-[#22C55E]" />
                 <span>Car Slots</span>
               </div>
-              <div className="text-xl font-display font-bold text-slate-900 dark:text-white">
-                {cameraState.carOccupied} <span className="text-xs font-normal text-slate-400">/ {cameraState.carTotal} occupied</span>
+              <div className="text-base font-bold text-[#F1F5F9]">
+                {cameraState.carOccupied} <span className="text-[10px] font-normal text-[#94A3B8]">/ {cameraState.carTotal} occ</span>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#16253D] border border-slate-200/80 dark:border-slate-800">
-              <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
-                <Bike className="w-4 h-4 text-cyan-500" />
+            <div className="p-2.5 rounded-[12px] bg-[#0F172A] border border-[#334155]">
+              <div className="flex items-center gap-1.5 text-[#94A3B8] text-[10.5px] mb-0.5">
+                <Bike className="w-3.5 h-3.5 text-cyan-400" />
                 <span>Bike Slots</span>
               </div>
-              <div className="text-xl font-display font-bold text-slate-900 dark:text-white">
-                {cameraState.bikeOccupied} <span className="text-xs font-normal text-slate-400">/ {cameraState.bikeTotal} occupied</span>
+              <div className="text-base font-bold text-[#F1F5F9]">
+                {cameraState.bikeOccupied} <span className="text-[10px] font-normal text-[#94A3B8]">/ {cameraState.bikeTotal} occ</span>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#16253D] border border-slate-200/80 dark:border-slate-800">
-              <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
-                <Zap className="w-4 h-4 text-amber-500" />
-                <span>Sync Latency</span>
+            <div className="p-2.5 rounded-[12px] bg-[#0F172A] border border-[#334155]">
+              <div className="flex items-center gap-1.5 text-[#94A3B8] text-[10.5px] mb-0.5">
+                <Zap className="w-3.5 h-3.5 text-[#F5A524]" />
+                <span>Latency</span>
               </div>
-              <div className="text-xl font-display font-bold text-slate-900 dark:text-white">
-                {cameraState.latencyMs ?? 14} <span className="text-xs font-normal text-slate-400">ms</span>
+              <div className="text-base font-bold text-[#22C55E]">
+                {cameraState.latencyMs ?? 14} <span className="text-[10px] font-normal text-[#94A3B8]">ms</span>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#16253D] border border-slate-200/80 dark:border-slate-800">
-              <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
-                <RefreshCw className="w-4 h-4 text-purple-500" />
-                <span>Last Polled</span>
+            <div className="p-2.5 rounded-[12px] bg-[#0F172A] border border-[#334155]">
+              <div className="flex items-center gap-1.5 text-[#94A3B8] text-[10.5px] mb-0.5">
+                <RefreshCw className="w-3.5 h-3.5 text-purple-400" />
+                <span>Polled</span>
               </div>
-              <div className="text-sm font-mono font-bold text-slate-900 dark:text-white truncate">
+              <div className="text-[11px] font-mono font-bold text-[#F1F5F9] truncate">
                 {cameraState.lastUpdated || 'Connecting...'}
               </div>
             </div>
           </div>
 
           {/* Connection URL Switcher */}
-          <div className="space-y-3">
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+          <div className="p-3 rounded-[12px] bg-[#0F172A] border border-[#334155] space-y-2">
+            <label className="block text-[11px] font-semibold text-[#94A3B8] uppercase tracking-wider">
               Camera Server Link / Endpoint
             </label>
 
             {/* Quick Presets */}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
                 onClick={() => handleApplyUrl(DEFAULT_PROXY_ENDPOINT)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
+                className={`px-2.5 py-1 rounded-[8px] text-[10px] font-semibold transition-all border ${
                   cameraState.url === DEFAULT_PROXY_ENDPOINT
-                    ? 'bg-[#12213A] dark:bg-[#2E9CCA] text-white border-transparent'
-                    : 'bg-white dark:bg-[#16253D] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                    ? 'bg-[#F5A524] text-[#1A1203] border-[#F5A524]'
+                    : 'bg-[#1E293B] text-[#94A3B8] border-[#334155] hover:text-[#F1F5F9]'
                 }`}
               >
                 Vite Proxy ({DEFAULT_PROXY_ENDPOINT})
@@ -177,10 +177,10 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
               <button
                 type="button"
                 onClick={() => handleApplyUrl(DEFAULT_LOCAL_URL)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
+                className={`px-2.5 py-1 rounded-[8px] text-[10px] font-semibold transition-all border ${
                   cameraState.url === DEFAULT_LOCAL_URL
-                    ? 'bg-[#12213A] dark:bg-[#2E9CCA] text-white border-transparent'
-                    : 'bg-white dark:bg-[#16253D] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                    ? 'bg-[#F5A524] text-[#1A1203] border-[#F5A524]'
+                    : 'bg-[#1E293B] text-[#94A3B8] border-[#334155] hover:text-[#F1F5F9]'
                 }`}
               >
                 Localhost ({DEFAULT_LOCAL_URL})
@@ -189,10 +189,10 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
               <button
                 type="button"
                 onClick={() => handleApplyUrl(DEFAULT_LAN_URL)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
+                className={`px-2.5 py-1 rounded-[8px] text-[10px] font-semibold transition-all border ${
                   cameraState.url === DEFAULT_LAN_URL
-                    ? 'bg-[#12213A] dark:bg-[#2E9CCA] text-white border-transparent'
-                    : 'bg-white dark:bg-[#16253D] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                    ? 'bg-[#F5A524] text-[#1A1203] border-[#F5A524]'
+                    : 'bg-[#1E293B] text-[#94A3B8] border-[#334155] hover:text-[#F1F5F9]'
                 }`}
               >
                 LAN IP ({DEFAULT_LAN_URL})
@@ -200,31 +200,31 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
             </div>
 
             {/* Custom URL Form */}
-            <form onSubmit={handleManualTest} className="flex gap-2">
+            <form onSubmit={handleManualTest} className="flex gap-1.5 pt-1">
               <div className="relative flex-1">
-                <Server className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Server className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#94A3B8]" />
                 <input
                   type="text"
                   value={inputUrl}
                   onChange={(e) => setInputUrl(e.target.value)}
-                  placeholder="http://127.0.0.1:5000 or http://10.75.109.66:5000"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl text-xs font-mono bg-slate-50 dark:bg-[#16253D] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2E9CCA]"
+                  placeholder="http://127.0.0.1:5000"
+                  className="w-full pl-8 pr-2 py-1.5 rounded-[8px] text-[11px] font-mono bg-[#1E293B] border border-[#334155] text-[#F1F5F9] focus:outline-none focus:border-[#F5A524]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={testing}
-                className="px-4 py-2.5 rounded-xl bg-[#2E9CCA] hover:bg-[#268bb6] text-white font-semibold text-xs transition-colors flex items-center gap-1.5 disabled:opacity-60"
+                className="px-3 py-1.5 rounded-[8px] bg-[#F5A524] hover:bg-[#D97706] text-[#1A1203] font-semibold text-[11px] transition-colors flex items-center gap-1 disabled:opacity-60 shrink-0"
               >
                 {testing ? (
                   <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Testing...</span>
+                    <RefreshCw className="w-3 h-3 animate-spin" />
+                    <span>Test...</span>
                   </>
                 ) : (
                   <>
-                    <Wifi className="w-3.5 h-3.5" />
-                    <span>Connect Link</span>
+                    <Wifi className="w-3 h-3" />
+                    <span>Link</span>
                   </>
                 )}
               </button>
@@ -233,34 +233,34 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
             {/* Test Feedback */}
             {testResult && (
               <div
-                className={`p-3 rounded-xl text-xs flex items-center gap-2 ${
+                className={`p-2 rounded-[8px] text-[11px] flex items-center gap-1.5 ${
                   testResult.success
-                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                    : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+                    ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/30'
+                    : 'bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/30'
                 }`}
               >
                 {testResult.success ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />
                 ) : (
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <AlertCircle className="w-3.5 h-3.5 text-[#EF4444] shrink-0" />
                 )}
-                <span>{testResult.message}</span>
+                <span className="truncate">{testResult.message}</span>
               </div>
             )}
           </div>
 
-          {/* Live Slots Breakdown */}
-          <div className="space-y-3">
+          {/* Live Slots Matrix (10 Slots in 2 Rows of 5) */}
+          <div className="p-3 rounded-[12px] bg-[#0F172A] border border-[#334155] space-y-2">
             <div className="flex items-center justify-between">
-              <h4 className="font-display font-bold text-sm text-slate-900 dark:text-white">
-                Live Car Slots Matrix (Camera AI)
+              <h4 className="font-semibold text-xs text-[#F1F5F9]">
+                Live Camera Bay Matrix (10 Slots)
               </h4>
-              <span className="text-xs text-slate-400">
-                Auto-syncs every 1.5 seconds
+              <span className="text-[10px] text-[#94A3B8] font-mono">
+                1.5s refresh
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div className="grid grid-cols-5 gap-1.5">
               {(cameraState.slots.length > 0
                 ? cameraState.slots.filter((s) => s.kind === 'car')
                 : Array.from({ length: 10 }, (_, i) => ({
@@ -269,30 +269,30 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
                     status: 'EMPTY' as const,
                     plate: null,
                   }))
-              ).map((slot) => {
+              ).slice(0, 10).map((slot) => {
                 const isOcc = slot.status === 'OCCUPIED';
                 return (
                   <div
                     key={`cam-slot-${slot.id}`}
-                    className={`p-2.5 rounded-xl border flex flex-col justify-between h-20 text-center transition-all ${
+                    className={`p-1.5 rounded-[8px] border flex flex-col justify-between h-15 text-center transition-all ${
                       isOcc
-                        ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-300'
-                        : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300'
+                        ? 'bg-[#EF4444]/15 border-[#EF4444]/40 text-[#EF4444]'
+                        : 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-[11px] font-mono font-bold">
-                      <span>Slot {slot.id < 10 ? `0${slot.id}` : slot.id}</span>
+                    <div className="flex items-center justify-between text-[8px] font-mono font-bold">
+                      <span>S-{slot.id < 10 ? `0${slot.id}` : slot.id}</span>
                       <span
-                        className={`w-2 h-2 rounded-full ${
-                          isOcc ? 'bg-rose-500' : 'bg-emerald-500'
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isOcc ? 'bg-[#EF4444]' : 'bg-[#22C55E]'
                         }`}
                       />
                     </div>
-                    <div className="font-bold text-xs">
-                      {isOcc ? 'OCCUPIED' : 'EMPTY'}
+                    <div className="font-bold text-[9px] my-0.5">
+                      {isOcc ? 'FULL' : 'FREE'}
                     </div>
-                    <div className="text-[10px] font-mono truncate text-slate-500 dark:text-slate-400">
-                      {slot.plate || (isOcc ? 'Vehicle Detected' : 'Available')}
+                    <div className="text-[7.5px] font-mono truncate text-[#94A3B8]">
+                      {slot.plate || (isOcc ? 'Detect' : 'Empty')}
                     </div>
                   </div>
                 );
@@ -302,22 +302,22 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-[#16253D] flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span>Flask Server:</span>
+        <div className="p-3 border-t border-[#334155] bg-[#0F172A] flex items-center justify-between">
+          <div className="flex items-center gap-1.5 text-[11px] text-[#94A3B8] truncate">
+            <span>Flask:</span>
             <a
               href="http://127.0.0.1:5000"
               target="_blank"
               rel="noreferrer"
-              className="text-[#2E9CCA] hover:underline flex items-center gap-1 font-mono"
+              className="text-[#F5A524] hover:underline flex items-center gap-0.5 font-mono"
             >
-              http://127.0.0.1:5000 <ExternalLink className="w-3 h-3" />
+              127.0.0.1:5000 <ExternalLink className="w-2.5 h-2.5" />
             </a>
           </div>
 
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold hover:opacity-90 transition-opacity"
+            className="px-4 py-1.5 rounded-[10px] bg-[#F5A524] text-[#1A1203] text-xs font-bold hover:bg-[#D97706] transition-colors"
           >
             Done
           </button>

@@ -6,9 +6,11 @@ interface QRCodeDisplayProps {
   showScanline?: boolean;
   className?: string;
   label?: string;
+  onClick?: () => void;
+  sublabel?: string;
 }
 
-// Deterministic 25x25 QR Matrix generator for crisp vector rendering
+// Deterministic 25x25 QR Matrix generator for crisp high-contrast vector rendering
 function generateMatrix(text: string, size = 25): boolean[][] {
   const matrix: boolean[][] = Array.from({ length: size }, () => Array(size).fill(false));
 
@@ -63,20 +65,10 @@ function generateMatrix(text: string, size = 25): boolean[][] {
   return matrix;
 }
 
-interface QRCodeDisplayProps {
-  value: string;
-  size?: number;
-  showScanline?: boolean;
-  className?: string;
-  label?: string;
-  onClick?: () => void;
-  sublabel?: string;
-}
-
 export const QRCodeDisplay: React.FC<QRCodeDisplayProps> = ({
   value,
-  size = 200,
-  showScanline = true,
+  size = 240,
+  showScanline = false,
   className = '',
   label,
   onClick,
@@ -89,18 +81,22 @@ export const QRCodeDisplay: React.FC<QRCodeDisplayProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`relative flex flex-col items-center justify-center p-3.5 bg-white dark:bg-[#0E1726] rounded-2xl shadow-md border border-slate-200 dark:border-slate-700/80 transition-all ${
-        onClick ? 'cursor-pointer hover:border-[#00E5FF] hover:shadow-[0_0_20px_rgba(0,229,255,0.25)] group' : ''
+      className={`relative flex flex-col items-center justify-center p-6 bg-white rounded-[16px] border border-[#DDE5EC] shadow-sm select-none ${
+        onClick ? 'cursor-pointer hover:border-[#0E9F8E] transition-colors' : ''
       } ${className}`}
     >
-      <div className="relative overflow-hidden p-2 bg-white rounded-xl" style={{ width: size, height: size }}>
+      {/* High-Contrast Large QR Container */}
+      <div
+        className="relative overflow-hidden bg-white p-3 rounded-[12px]"
+        style={{ width: size, height: size }}
+      >
         <svg
           width={size}
           height={size}
           viewBox={`0 0 ${size} ${size}`}
           className="w-full h-full block shape-rendering-crispEdges"
         >
-          <rect width={size} height={size} fill="#ffffff" />
+          <rect width={size} height={size} fill="#FFFFFF" />
           {matrix.map((row, rIdx) =>
             row.map((cell, cIdx) => {
               if (!cell) return null;
@@ -109,9 +105,9 @@ export const QRCodeDisplay: React.FC<QRCodeDisplayProps> = ({
                   key={`${rIdx}-${cIdx}`}
                   x={cIdx * cellSize}
                   y={rIdx * cellSize}
-                  width={cellSize + 0.2}
-                  height={cellSize + 0.2}
-                  fill="#0A1120"
+                  width={cellSize + 0.3}
+                  height={cellSize + 0.3}
+                  fill="#000000"
                 />
               );
             })
@@ -119,27 +115,22 @@ export const QRCodeDisplay: React.FC<QRCodeDisplayProps> = ({
         </svg>
 
         {showScanline && (
-          <div className="absolute inset-x-2 h-0.5 bg-gradient-to-r from-transparent via-[#00E5FF] to-transparent shadow-[0_0_8px_#00E5FF] animate-scanline pointer-events-none" />
-        )}
-
-        {onClick && (
-          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex items-center justify-center backdrop-blur-[2px]">
-            <span className="px-2.5 py-1 rounded-lg bg-black/80 text-[#00E5FF] border border-cyan-500/50 text-[10px] font-bold font-mono shadow-lg">
-              🔍 Click to Inspect
-            </span>
-          </div>
+          <div className="absolute inset-x-2 h-0.5 bg-gradient-to-r from-transparent via-[#0E9F8E] to-transparent animate-scanline pointer-events-none" />
         )}
       </div>
 
       {label && (
-        <div className="mt-2 text-center">
-          <p className="text-[11px] font-mono font-bold tracking-wider text-[#0A1120] dark:text-slate-200 uppercase">
+        <div className="mt-3 text-center">
+          <p className="text-[14px] font-mono font-medium tracking-wide text-[#0B1F3A] uppercase">
             {label}
           </p>
-          {sublabel && <p className="text-[9px] text-slate-500 dark:text-slate-400 mt-0.5">{sublabel}</p>}
+          {sublabel && (
+            <p className="text-[12px] text-[#5B6B7C] mt-0.5">
+              {sublabel}
+            </p>
+          )}
         </div>
       )}
     </div>
   );
 };
-

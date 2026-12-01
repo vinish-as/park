@@ -62,61 +62,54 @@ export const RevenueAnalytics: React.FC = () => {
   };
 
   return (
-    <div className="bg-white dark:bg-[#142036] rounded-3xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+    <div className="bg-[#1E293B] rounded-[16px] p-4 border border-[#334155] shadow-sm space-y-4 text-[#F1F5F9]">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h3 className="font-display font-bold text-base text-[#12213A] dark:text-white">
-            Booking & Revenue Performance Analytics
+          <h3 className="font-semibold text-[15px] text-[#F1F5F9] flex items-center gap-1.5">
+            <BarChart3 className="w-4 h-4 text-[#F5A524]" />
+            <span>Revenue & Yield Analytics</span>
           </h3>
-          <p className="text-xs text-slate-500">
-            Real-time financial yield, occupancy peaks, and CSV audits.
+          <p className="text-[11px] text-[#94A3B8]">
+            Financial performance & peak utilization
           </p>
         </div>
 
         <button
           onClick={handleExportCSV}
-          className="px-4 py-2 rounded-xl bg-[#12213A] dark:bg-[#2E9CCA] text-white text-xs font-semibold hover:bg-[#1D4E8F] flex items-center gap-1.5 shadow-sm transition-all"
+          className="px-2.5 py-1.5 rounded-[9px] bg-[#F5A524] text-[#1A1203] text-xs font-semibold hover:bg-[#D97706] flex items-center gap-1 shadow-sm transition-all shrink-0"
         >
           <Download className="w-3.5 h-3.5" />
-          <span>Export CSV Report</span>
+          <span>Export CSV</span>
         </button>
       </div>
 
       {/* 7-Day Revenue Trend Chart */}
-      <div className="p-5 rounded-2xl bg-slate-50 dark:bg-[#0E1726] border border-slate-200 dark:border-slate-800">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-[#2E9CCA]" />
-            <span className="text-xs font-bold text-[#12213A] dark:text-white">
-              7-Day Revenue Trend (₹)
-            </span>
-          </div>
-          <span className="text-xs font-mono font-bold text-[#2FAE7B]">
-            Weekly Total: ₹47,080
+      <div className="p-3.5 rounded-[12px] bg-[#0F172A] border border-[#334155]">
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-[11px] font-semibold text-[#F1F5F9]">
+            7-Day Revenue Curve (₹)
+          </span>
+          <span className="text-[11px] font-mono font-bold text-[#22C55E]">
+            Total: ₹47,080
           </span>
         </div>
 
         {/* Visual Bar Chart */}
-        <div className="grid grid-cols-7 gap-2 sm:gap-4 items-end h-40 pt-4 pb-1">
+        <div className="grid grid-cols-7 gap-1.5 items-end h-32 pt-2">
           {revenueTrend.map((item) => {
             const heightPercent = (item.revenue / maxRevenue) * 100;
-            const isWeekend = item.day === 'Sat' || item.day === 'Sun';
+            const isPeak = item.day === 'Sat' || item.day === 'Sun';
 
             return (
-              <div key={item.day} className="flex flex-col items-center gap-1.5 h-full justify-end group">
-                <span className="text-[10px] font-mono text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                  ₹{item.revenue}
-                </span>
+              <div key={item.day} className="flex flex-col items-center gap-1 h-full justify-end">
                 <div
-                  className={`w-full max-w-[32px] rounded-t-lg transition-all duration-300 ${
-                    isWeekend
-                      ? 'bg-gradient-to-t from-[#1D4E8F] to-[#2E9CCA]'
-                      : 'bg-gradient-to-t from-[#12213A] to-[#1D4E8F] dark:from-[#1E2D48] dark:to-[#2E9CCA]'
+                  className={`w-full max-w-[26px] rounded-t-[4px] transition-all duration-300 ${
+                    isPeak ? 'bg-[#F5A524]' : 'bg-[#22C55E]'
                   }`}
                   style={{ height: `${heightPercent}%` }}
                 />
-                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                <span className="text-[10px] font-mono text-[#94A3B8]">
                   {item.day}
                 </span>
               </div>
@@ -125,30 +118,37 @@ export const RevenueAnalytics: React.FC = () => {
         </div>
       </div>
 
-      {/* Hourly Heatmap & Occupancy Breakdown */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0E1726] border border-slate-200 dark:border-slate-800">
-          <span className="text-xs text-slate-500 block mb-1">Morning Commute Rush</span>
-          <div className="font-mono font-bold text-lg text-[#12213A] dark:text-white">
-            08:30 AM – 11:00 AM
+      {/* Stats Cards (Single Column or 2-Col for Mobile) */}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="p-3 rounded-[12px] bg-[#0F172A] border border-[#334155]">
+          <span className="text-[10.5px] text-[#94A3B8] block">Morning Rush</span>
+          <div className="font-mono font-bold text-sm text-[#F1F5F9] mt-0.5">
+            08:30 - 11:00 AM
           </div>
-          <div className="text-[11px] text-[#2FAE7B] font-semibold mt-1">88% Avg Occupancy</div>
+          <div className="text-[10px] text-[#22C55E] font-medium mt-0.5">88% Avg Peak</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0E1726] border border-slate-200 dark:border-slate-800">
-          <span className="text-xs text-slate-500 block mb-1">Evening Leisure & Mall Rush</span>
-          <div className="font-mono font-bold text-lg text-[#12213A] dark:text-white">
-            06:00 PM – 09:30 PM
+        <div className="p-3 rounded-[12px] bg-[#0F172A] border border-[#334155]">
+          <span className="text-[10.5px] text-[#94A3B8] block">Evening Rush</span>
+          <div className="font-mono font-bold text-sm text-[#F1F5F9] mt-0.5">
+            06:00 - 09:30 PM
           </div>
-          <div className="text-[11px] text-[#E8A33D] font-semibold mt-1">96% Peak Surge Triggered</div>
+          <div className="text-[10px] text-[#F5A524] font-medium mt-0.5">96% Surge Active</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#0E1726] border border-slate-200 dark:border-slate-800">
-          <span className="text-xs text-slate-500 block mb-1">Avg Vehicle Dwell Time</span>
-          <div className="font-mono font-bold text-lg text-[#12213A] dark:text-white">
-            2.4 Hours
+        <div className="col-span-2 p-3 rounded-[12px] bg-[#0F172A] border border-[#334155] flex items-center justify-between">
+          <div>
+            <span className="text-[10.5px] text-[#94A3B8] block">Avg Dwell Time</span>
+            <div className="font-mono font-bold text-sm text-[#F1F5F9] mt-0.5">
+              2.4 Hours / Session
+            </div>
           </div>
-          <div className="text-[11px] text-[#2E9CCA] font-semibold mt-1">₹114 Avg Ticket Size</div>
+          <div className="text-right">
+            <span className="text-[10.5px] text-[#94A3B8] block">Avg Ticket</span>
+            <div className="font-mono font-bold text-sm text-[#22C55E] mt-0.5">
+              ₹114 / Car
+            </div>
+          </div>
         </div>
       </div>
     </div>

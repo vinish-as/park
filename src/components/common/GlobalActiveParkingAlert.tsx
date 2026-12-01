@@ -170,18 +170,18 @@ export const GlobalActiveParkingAlert: React.FC<GlobalActiveParkingAlertProps> =
 
   if (isMinimized) {
     return (
-      <div className="fixed bottom-20 sm:bottom-6 right-4 z-50 flex items-center gap-2 animate-bounce">
+      <div className="absolute bottom-16 right-3 z-50 flex items-center gap-2">
         <button
           onClick={() => setIsMinimized(false)}
-          className={`flex items-center gap-2 px-3.5 py-2 rounded-full shadow-2xl border text-xs font-bold transition-all ${
+          className={`flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full shadow-lg border text-xs font-semibold transition-all ${
             isOverstayed && !isFinePaid
-              ? 'bg-rose-600 text-white border-rose-300 ring-4 ring-rose-500/30'
-              : 'bg-amber-500 text-black border-amber-300 ring-4 ring-amber-400/30'
+              ? 'bg-[#E5484D] text-white border-white/20'
+              : 'bg-[#F5A524] text-[#0B1F3A] border-black/10'
           }`}
-          title="Expand Active Parking Alarm Banner"
+          title="Expand Active Parking Alert"
         >
           {muted ? (
-            <BellOff className="w-4 h-4 text-slate-800" />
+            <BellOff className="w-4 h-4" />
           ) : (
             <BellRing className="w-4 h-4 animate-pulse" />
           )}
@@ -194,10 +194,10 @@ export const GlobalActiveParkingAlert: React.FC<GlobalActiveParkingAlertProps> =
         <button
           type="button"
           onClick={isOverstayed && !isFinePaid ? handlePayFine : handleViewPass}
-          className={`px-3 py-2 rounded-full text-xs font-bold shadow-xl border transition-all ${
+          className={`min-h-[44px] px-3.5 py-2 rounded-full text-xs font-semibold shadow-md transition-all ${
             isOverstayed && !isFinePaid
-              ? 'bg-gradient-to-r from-red-600 to-amber-600 text-white border-white/30 hover:brightness-110'
-              : 'bg-gradient-to-r from-[#00E5FF] to-[#0088FF] text-black border-white/30 hover:brightness-110'
+              ? 'bg-[#E5484D] text-white'
+              : 'bg-[#0E9F8E] text-white'
           }`}
         >
           {isOverstayed && !isFinePaid ? `Pay Fine (₹${fineInfo?.fineAmount || 50})` : 'View Pass'}
@@ -206,10 +206,11 @@ export const GlobalActiveParkingAlert: React.FC<GlobalActiveParkingAlertProps> =
         <button
           type="button"
           onClick={handleDismissNotification}
-          className="p-2 rounded-full bg-black/80 hover:bg-rose-600 text-slate-300 hover:text-white border border-white/20 transition-all shadow-lg"
-          title="Cancel & Dismiss Notification Everywhere"
+          className="w-10 h-10 rounded-full bg-[#0B1F3A] hover:bg-black text-white flex items-center justify-center transition-all shadow-md"
+          title="Dismiss Alert"
+          aria-label="Dismiss Alert"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-4 h-4" />
         </button>
       </div>
     );
@@ -219,54 +220,54 @@ export const GlobalActiveParkingAlert: React.FC<GlobalActiveParkingAlertProps> =
     <aside
       role="region"
       aria-label="Parking Alert Banner"
-      className="fixed top-14 sm:top-16 left-0 right-0 z-40 px-3 sm:px-6 pointer-events-none"
+      className="absolute top-11 left-0 right-0 z-40 px-3 pointer-events-none"
     >
       <div
-        className={`max-w-4xl mx-auto rounded-2xl sm:rounded-3xl border shadow-[0_10px_40px_rgba(0,0,0,0.6)] backdrop-blur-xl p-3 sm:p-4 pointer-events-auto transition-all ${
+        className={`max-w-3xl mx-auto rounded-[16px] border shadow-lg backdrop-blur-md p-3.5 sm:p-4 pointer-events-auto transition-all ${
           isOverstayed && !isFinePaid
-            ? 'bg-[#15070B]/95 border-rose-500/60 ring-2 ring-rose-500/30 shadow-rose-950/50'
-            : 'bg-[#161005]/95 border-amber-500/60 ring-2 ring-amber-500/30 shadow-amber-950/50'
+            ? 'bg-[#15070B]/95 border-[#E5484D]/40 text-white'
+            : 'bg-[#1E293B]/95 border-[#F5A524]/40 text-white'
         }`}
       >
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           {/* Left: Alert Icon & Information */}
           <div className="flex items-center gap-3">
             <div
-              className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-lg ${
+              className={`w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0 ${
                 isOverstayed && !isFinePaid
-                  ? 'bg-gradient-to-br from-rose-500 to-red-600 text-white animate-pulse'
-                  : 'bg-gradient-to-br from-amber-400 to-yellow-500 text-black animate-pulse'
+                  ? 'bg-[#E5484D] text-white'
+                  : 'bg-[#F5A524] text-[#0B1F3A]'
               }`}
             >
               {isOverstayed && !isFinePaid ? (
-                <AlertTriangle className="w-5 h-5 text-white animate-bounce" />
+                <AlertTriangle className="w-5 h-5 text-white" />
               ) : (
-                <BellRing className="w-5 h-5 text-black" />
+                <BellRing className="w-5 h-5" />
               )}
             </div>
 
             <div>
               <div className="flex items-center gap-2">
                 <span
-                  className={`text-[10px] font-mono font-extrabold uppercase px-2 py-0.5 rounded-full border ${
+                  className={`text-[10px] font-mono font-semibold uppercase px-2 py-0.5 rounded-full border ${
                     isOverstayed && !isFinePaid
-                      ? 'bg-rose-500/20 text-rose-400 border-rose-500/40'
-                      : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                      ? 'bg-[#E5484D]/20 text-[#E5484D] border-[#E5484D]/40'
+                      : 'bg-[#F5A524]/20 text-[#F5A524] border-[#F5A524]/40'
                   }`}
                 >
                   {isOverstayed
                     ? isFinePaid
                       ? 'OVERSTAY CLEARED'
-                      : '🚨 OVERSTAY PENALTY'
-                    : '⚠️ 5-MIN EXPIRY ALERT'}
+                      : 'OVERSTAY PENALTY'
+                    : '5-MIN EXPIRY ALERT'}
                 </span>
-                <span className="text-[11px] font-mono font-semibold text-slate-300">
+                <span className="text-[11px] font-mono font-medium text-slate-300">
                   Slot: <strong className="text-white">{activeBooking.slotNumber}</strong>
                 </span>
               </div>
 
               <div className="flex items-center gap-2 mt-0.5">
-                <h4 className="text-xs sm:text-sm font-bold text-white leading-snug">
+                <h4 className="text-xs sm:text-sm font-semibold text-white leading-snug">
                   {isOverstayed
                     ? isFinePaid
                       ? `Fine Paid (₹${activeBooking.overstayFineAmount}) · Exit Pass Ready`
@@ -275,7 +276,7 @@ export const GlobalActiveParkingAlert: React.FC<GlobalActiveParkingAlertProps> =
                 </h4>
               </div>
 
-              <p className="text-[10px] sm:text-[11px] text-slate-300 line-clamp-1">
+              <p className="text-[11px] text-slate-300 line-clamp-1">
                 📍 {localizedLocation} · {activeBooking.vehiclePlate}
               </p>
             </div>
@@ -287,21 +288,21 @@ export const GlobalActiveParkingAlert: React.FC<GlobalActiveParkingAlertProps> =
             <button
               type="button"
               onClick={handleToggleMute}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-all ${
+              className={`min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-[12px] text-xs font-medium border transition-all ${
                 muted
                   ? 'bg-white/10 hover:bg-white/20 text-slate-300 border-white/15'
-                  : 'bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black border-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.4)] animate-pulse'
+                  : 'bg-[#F5A524] text-[#0B1F3A] border-[#F5A524]'
               }`}
-              title={muted ? 'Alarm Sound is Muted (Click to Unmute)' : 'Alarm Sound is Ringing (Click to Mute Alarm)'}
+              title={muted ? 'Alarm Sound is Muted' : 'Alarm Sound is Ringing'}
             >
               {muted ? (
                 <>
-                  <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+                  <VolumeX className="w-3.5 h-3.5" />
                   <span>Unmute</span>
                 </>
               ) : (
                 <>
-                  <Volume2 className="w-3.5 h-3.5 text-black animate-spin" style={{ animationDuration: '3s' }} />
+                  <Volume2 className="w-3.5 h-3.5" />
                   <span>Mute</span>
                 </>
               )}
@@ -313,7 +314,7 @@ export const GlobalActiveParkingAlert: React.FC<GlobalActiveParkingAlertProps> =
                 <button
                   type="button"
                   onClick={handlePayFine}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-500 via-red-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 text-white text-xs font-bold transition-all shadow-[0_0_20px_rgba(244,63,94,0.5)] active:scale-95"
+                  className="min-h-[40px] flex items-center gap-1.5 px-3.5 py-2 rounded-[12px] bg-[#E5484D] hover:bg-red-600 text-white text-xs font-semibold transition-all"
                 >
                   <CreditCard className="w-3.5 h-3.5" />
                   <span>Pay Fine (₹{fineInfo?.fineAmount || 50})</span>
@@ -323,10 +324,10 @@ export const GlobalActiveParkingAlert: React.FC<GlobalActiveParkingAlertProps> =
                 <button
                   type="button"
                   onClick={handleViewPass}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/20 transition-all active:scale-95"
+                  className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-white/10 hover:bg-white/20 text-white text-xs font-medium border border-white/20 transition-all"
                   title="View Parking Pass & QR Code"
                 >
-                  <QrCode className="w-3.5 h-3.5 text-[#00E5FF]" />
+                  <QrCode className="w-3.5 h-3.5 text-[#0E9F8E]" />
                   <span>View Pass</span>
                 </button>
               </>
@@ -336,9 +337,9 @@ export const GlobalActiveParkingAlert: React.FC<GlobalActiveParkingAlertProps> =
                 <button
                   type="button"
                   onClick={handleViewPass}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00E5FF] to-[#0088FF] hover:from-[#00F59B] hover:to-[#00E5FF] text-black text-xs font-bold transition-all shadow-[0_0_15px_rgba(0,229,255,0.4)] active:scale-95"
+                  className="min-h-[40px] flex items-center gap-1.5 px-3.5 py-2 rounded-[12px] bg-[#0E9F8E] hover:bg-[#0B7F72] text-white text-xs font-medium transition-all"
                 >
-                  <QrCode className="w-3.5 h-3.5 text-black" />
+                  <QrCode className="w-3.5 h-3.5" />
                   <span>View Pass</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -346,7 +347,7 @@ export const GlobalActiveParkingAlert: React.FC<GlobalActiveParkingAlertProps> =
                 <button
                   type="button"
                   onClick={handleExtend}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-semibold transition-all active:scale-95"
+                  className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-[12px] bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-medium transition-all"
                   title="Extend Parking Time"
                 >
                   <PlusCircle className="w-3.5 h-3.5" />
@@ -359,8 +360,9 @@ export const GlobalActiveParkingAlert: React.FC<GlobalActiveParkingAlertProps> =
             <button
               type="button"
               onClick={() => setIsMinimized(true)}
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-slate-400 hover:text-white border border-white/10 transition-all"
+              className="w-10 h-10 rounded-[12px] bg-white/5 hover:bg-white/15 text-slate-300 flex items-center justify-center border border-white/10 transition-all"
               title="Minimize Alert"
+              aria-label="Minimize Alert"
             >
               <Minimize2 className="w-3.5 h-3.5" />
             </button>
@@ -369,8 +371,9 @@ export const GlobalActiveParkingAlert: React.FC<GlobalActiveParkingAlertProps> =
             <button
               type="button"
               onClick={handleDismissNotification}
-              className="flex items-center gap-1 p-2 rounded-xl bg-white/5 hover:bg-rose-500/20 hover:text-rose-300 text-slate-400 border border-white/10 hover:border-rose-500/40 transition-all"
-              title="Cancel & Dismiss Alert Notification Everywhere"
+              className="w-10 h-10 rounded-[12px] bg-white/5 hover:bg-[#E5484D]/20 hover:text-[#E5484D] text-slate-300 flex items-center justify-center border border-white/10 transition-all"
+              title="Dismiss Alert"
+              aria-label="Dismiss Alert"
             >
               <X className="w-3.5 h-3.5" />
             </button>

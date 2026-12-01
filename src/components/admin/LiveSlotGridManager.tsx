@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useParking } from '../../context/ParkingContext';
 import { SlotStatus, ParkingSlot } from '../../types';
-import { Zap, Car, Bike, Wrench, ShieldAlert, CheckCircle2, Search } from 'lucide-react';
+import { Zap, Car, Bike, Wrench, CheckCircle2, RefreshCw, X, Layers } from 'lucide-react';
 
 export const LiveSlotGridManager: React.FC = () => {
   const { activeLocation, toggleSlotStatus } = useParking();
@@ -16,50 +16,87 @@ export const LiveSlotGridManager: React.FC = () => {
     return s.status === statusFilter;
   });
 
+  const availableCount = currentFloor.slots.filter((s) => s.status === 'available').length;
+  const reservedCount = currentFloor.slots.filter((s) => s.status === 'reserved').length;
+  const occupiedCount = currentFloor.slots.filter((s) => s.status === 'occupied').length;
+
+  const cycleStatus = (currentStatus: SlotStatus): SlotStatus => {
+    if (currentStatus === 'available') return 'reserved';
+    if (currentStatus === 'reserved') return 'occupied';
+    if (currentStatus === 'occupied') return 'maintenance';
+    return 'available';
+  };
+
   return (
-    <div className="bg-white dark:bg-[#142036] rounded-3xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+    <div className="bg-[#1E293B] rounded-[18px] p-4 border border-[#334155] shadow-sm space-y-3.5 select-none">
       {/* Header & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h3 className="font-display font-bold text-base text-[#12213A] dark:text-white">
-            Floor Slot Management & Real-Time Matrix
-          </h3>
-          <p className="text-xs text-slate-500">
-            Click any spot to inspect details or toggle maintenance status.
-          </p>
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="font-semibold text-[15px] text-[#F1F5F9] flex items-center gap-2">
+              <Layers className="w-4 h-4 text-[#F5A524]" />
+              <span>Live Slot Bay Matrix</span>
+            </h3>
+            <p className="text-[11.5px] text-[#94A3B8]">
+              {activeLocation.name} · Tap any slot to inspect or toggle
+            </p>
+          </div>
+          <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-[6px] bg-[#0F172A] border border-[#334155] text-[#F5A524]">
+            {filteredSlots.length} slots
+          </span>
         </div>
 
-        {/* Floor Selection Buttons */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-[#1E2D48] rounded-xl">
-          {activeLocation.floors.map((floor, idx) => (
-            <button
-              key={floor.id}
-              onClick={() => {
-                setSelectedFloorIdx(idx);
-                setInspectedSlot(null);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                idx === selectedFloorIdx
-                  ? 'bg-white dark:bg-[#12213A] text-[#12213A] dark:text-white shadow-sm'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-              }`}
-            >
-              {floor.name.split('(')[0]}
-            </button>
-          ))}
+        {/* Floor Selection Tabs */}
+        {activeLocation.floors.length > 1 && (
+          <div className="flex items-center gap-1.5 p-1 bg-[#0F172A] rounded-[12px] border border-[#334155] overflow-x-auto no-scrollbar">
+            {activeLocation.floors.map((floor, idx) => (
+              <button
+                key={floor.id}
+                type="button"
+                onClick={() => {
+                  setSelectedFloorIdx(idx);
+                  setInspectedSlot(null);
+                }}
+                className={`flex-1 min-w-[100px] px-2.5 py-1.5 rounded-[9px] text-[11.5px] font-medium transition-colors text-center truncate ${
+                  idx === selectedFloorIdx
+                    ? 'bg-[#F5A524] text-[#1A1203] font-semibold shadow-sm'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F9]'
+                }`}
+              >
+                {floor.name.split('(')[0].trim()}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Live Slot Stats Summary Bar */}
+        <div className="flex items-center justify-between text-[11px] font-medium bg-[#0F172A] px-3 py-1.5 rounded-[10px] border border-[#334155]">
+          <span className="text-[#22C55E] flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
+            {availableCount} Available
+          </span>
+          <span className="text-[#F5A524] flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-[#F5A524]" />
+            {reservedCount} Reserved
+          </span>
+          <span className="text-[#EF4444] flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-[#EF4444]" />
+            {occupiedCount} Occupied
+          </span>
         </div>
       </div>
 
       {/* Filter Chips */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {(['all', 'available', 'occupied', 'reserved'] as const).map((filter) => (
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        {(['all', 'available', 'reserved', 'occupied'] as const).map((filter) => (
           <button
             key={filter}
+            type="button"
             onClick={() => setStatusFilter(filter)}
-            className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider transition-colors ${
+            className={`px-2.5 py-1 rounded-[8px] text-[11px] font-semibold uppercase tracking-wider transition-colors flex-shrink-0 ${
               statusFilter === filter
-                ? 'bg-[#12213A] dark:bg-[#2E9CCA] text-white'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
+                ? 'bg-[#F5A524] text-[#1A1203]'
+                : 'bg-[#0F172A] border border-[#334155] text-[#94A3B8] hover:text-[#F1F5F9]'
             }`}
           >
             {filter}
@@ -67,8 +104,8 @@ export const LiveSlotGridManager: React.FC = () => {
         ))}
       </div>
 
-      {/* Slot Matrix Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5 p-3.5 bg-slate-50 dark:bg-[#0E1726] rounded-2xl border border-slate-200 dark:border-slate-800">
+      {/* Mobile-Arranged Slot Matrix Grid (2 Columns, spacious & clear) */}
+      <div className="grid grid-cols-2 gap-2.5 p-2.5 bg-[#0F172A] rounded-[16px] border border-[#334155]">
         {filteredSlots.map((slot) => {
           const isAvail = slot.status === 'available';
           const isOcc = slot.status === 'occupied';
@@ -76,45 +113,65 @@ export const LiveSlotGridManager: React.FC = () => {
           const isMaint = slot.status === 'maintenance';
           const isInspected = inspectedSlot?.id === slot.id;
 
+          const statusColor = isAvail
+            ? '#22C55E'
+            : isRes
+            ? '#F5A524'
+            : isOcc
+            ? '#EF4444'
+            : '#94A3B8';
+
           return (
             <div
               key={slot.id}
               onClick={() => setInspectedSlot(slot)}
-              className={`p-2.5 rounded-xl border transition-all cursor-pointer select-none text-center flex flex-col justify-between h-24 ${
-                isInspected ? 'ring-2 ring-[#2E9CCA] scale-102' : ''
+              className={`p-3 rounded-[12px] border transition-all cursor-pointer flex flex-col justify-between min-h-[96px] ${
+                isInspected ? 'ring-2 ring-[#F5A524] scale-[1.02]' : ''
               } ${
                 isAvail
-                  ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 text-emerald-900 dark:text-emerald-300 hover:border-emerald-500'
+                  ? 'bg-[#22C55E]/10 border-[#22C55E]/30 text-[#22C55E] hover:border-[#22C55E]'
                   : isRes
-                  ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 text-amber-900 dark:text-amber-300 hover:border-amber-500'
+                  ? 'bg-[#F5A524]/10 border-[#F5A524]/40 text-[#F5A524] hover:border-[#F5A524]'
                   : isOcc
-                  ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-300 text-rose-900 dark:text-rose-300 hover:border-rose-500'
-                  : 'bg-slate-100 dark:bg-slate-800 border-slate-300 text-slate-500'
+                  ? 'bg-[#EF4444]/10 border-[#EF4444]/30 text-[#EF4444] hover:border-[#EF4444]'
+                  : 'bg-[#334155]/20 border-[#334155] text-[#94A3B8]'
               }`}
             >
+              {/* Top Row: Slot ID & Vehicle Type */}
               <div className="flex items-center justify-between">
-                <span className="font-mono font-bold text-xs">{slot.number}</span>
-                {slot.isEV ? (
-                  <Zap className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                ) : slot.type === 'bike' ? (
-                  <Bike className="w-3.5 h-3.5 opacity-60" />
-                ) : (
-                  <Car className="w-3.5 h-3.5 opacity-60" />
-                )}
+                <span className="font-mono font-bold text-[13px] text-[#F1F5F9]">
+                  {slot.number}
+                </span>
+                <div className="flex items-center gap-1">
+                  {slot.isEV && <Zap className="w-3.5 h-3.5 text-[#22C55E]" />}
+                  {slot.type === 'bike' ? (
+                    <Bike className="w-3.5 h-3.5 text-[#94A3B8]" />
+                  ) : (
+                    <Car className="w-3.5 h-3.5 text-[#94A3B8]" />
+                  )}
+                </div>
               </div>
 
-              <div className="my-auto">
-                <span className="text-[10px] uppercase font-bold tracking-tight block">
+              {/* Middle Row: Status Pill */}
+              <div className="my-1.5">
+                <span
+                  style={{ color: statusColor }}
+                  className="text-[10px] font-bold uppercase tracking-wider block"
+                >
                   {isAvail ? 'AVAILABLE' : isRes ? 'RESERVED' : isOcc ? 'OCCUPIED' : 'MAINTENANCE'}
                 </span>
                 {slot.currentPlate && (
-                  <span className="font-mono text-[9px] font-bold block truncate max-w-full text-slate-600 dark:text-slate-300">
+                  <span className="font-mono text-[9px] font-bold block truncate max-w-full text-[#F1F5F9] mt-0.5">
                     {slot.currentPlate}
                   </span>
                 )}
               </div>
 
-              <div className="text-[9px] opacity-75 font-mono">₹{slot.pricePerHour}/hr</div>
+              {/* Bottom Row: Price & Quick Action */}
+              <div className="flex items-center justify-between text-[10px] font-mono text-[#94A3B8]">
+                <span>₹{slot.pricePerHour}/hr</span>
+                <span className="text-[9px] text-[#F5A524] underline">Inspect</span>
+              </div>
             </div>
           );
         })}
@@ -122,62 +179,76 @@ export const LiveSlotGridManager: React.FC = () => {
 
       {/* Inspected Slot Quick Action Tray */}
       {inspectedSlot && (
-        <div className="p-4 rounded-2xl bg-[#EBF7FC] dark:bg-[#1A2942] border border-[#2E9CCA]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#12213A] text-[#2E9CCA] font-mono font-bold text-sm flex items-center justify-center">
-              {inspectedSlot.number}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h4 className="font-bold text-sm text-[#12213A] dark:text-white">
-                  Slot {inspectedSlot.number} · {currentFloor.name}
-                </h4>
-                <span className="text-xs uppercase font-mono font-bold px-2 py-0.5 rounded bg-white dark:bg-slate-800 border">
-                  {inspectedSlot.status}
-                </span>
+        <div className="p-3.5 rounded-[16px] bg-[#0F172A] border border-[#F5A524]/60 space-y-3 animate-fade-in shadow-md">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-[10px] bg-[#F5A524] text-[#1A1203] font-mono font-bold text-xs flex items-center justify-center">
+                {inspectedSlot.number}
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                {inspectedSlot.currentPlate ? `Occupied by: ${inspectedSlot.currentPlate}` : 'No vehicle currently occupying slot'}
-              </p>
+              <div>
+                <h4 className="font-semibold text-[13px] text-[#F1F5F9]">
+                  Slot {inspectedSlot.number} Controls
+                </h4>
+                <p className="text-[11px] text-[#94A3B8]">
+                  Status: <span className="uppercase font-mono font-semibold text-[#F5A524]">{inspectedSlot.status}</span>
+                  {inspectedSlot.currentPlate && ` · Plate: ${inspectedSlot.currentPlate}`}
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setInspectedSlot(null)}
+              className="p-1 rounded-[8px] hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F1F5F9]"
+              title="Close inspection"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#334155]">
             <button
+              type="button"
               onClick={() => {
+                const nextStatus = cycleStatus(inspectedSlot.status);
                 toggleSlotStatus(
                   activeLocation.id,
                   currentFloor.id,
                   inspectedSlot.id,
-                  inspectedSlot.status === 'maintenance' ? 'available' : 'maintenance'
+                  nextStatus
                 );
-                setInspectedSlot(null);
+                setInspectedSlot({ ...inspectedSlot, status: nextStatus });
               }}
-              className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 flex items-center gap-1.5"
+              className="px-2.5 py-2 rounded-[10px] bg-[#1E293B] border border-[#334155] text-[11.5px] font-medium text-[#F1F5F9] hover:border-[#F5A524] flex items-center justify-center gap-1.5 transition-colors"
             >
-              <Wrench className="w-3.5 h-3.5" />
-              <span>{inspectedSlot.status === 'maintenance' ? 'Set Available' : 'Mark Maintenance'}</span>
+              <RefreshCw className="w-3.5 h-3.5 text-[#F5A524]" />
+              <span>Cycle Status</span>
             </button>
 
-            {inspectedSlot.status !== 'available' && (
+            {inspectedSlot.status !== 'available' ? (
               <button
+                type="button"
                 onClick={() => {
                   toggleSlotStatus(activeLocation.id, currentFloor.id, inspectedSlot.id, 'available');
-                  setInspectedSlot(null);
+                  setInspectedSlot({ ...inspectedSlot, status: 'available', currentPlate: undefined });
                 }}
-                className="px-3 py-1.5 rounded-xl bg-[#2FAE7B] text-white text-xs font-semibold hover:bg-[#279469] flex items-center gap-1.5"
+                className="px-2.5 py-2 rounded-[10px] bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#22C55E] text-[11.5px] font-medium hover:bg-[#22C55E]/25 flex items-center justify-center gap-1.5 transition-colors"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Force Clear Slot</span>
+                <span>Force Free</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  toggleSlotStatus(activeLocation.id, currentFloor.id, inspectedSlot.id, 'maintenance');
+                  setInspectedSlot({ ...inspectedSlot, status: 'maintenance' });
+                }}
+                className="px-2.5 py-2 rounded-[10px] bg-[#EF4444]/15 border border-[#EF4444]/40 text-[#EF4444] text-[11.5px] font-medium hover:bg-[#EF4444]/25 flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Wrench className="w-3.5 h-3.5" />
+                <span>Maintenance</span>
               </button>
             )}
-
-            <button
-              onClick={() => setInspectedSlot(null)}
-              className="px-2 py-1.5 rounded-xl text-slate-400 hover:text-slate-600 text-xs"
-            >
-              Close
-            </button>
           </div>
         </div>
       )}

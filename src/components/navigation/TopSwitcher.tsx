@@ -1,5 +1,5 @@
 import React from 'react';
-import { Smartphone, LayoutDashboard, Camera, Palette, Monitor, RefreshCw, Radio, Sparkles, ShieldCheck, Lock, BellRing } from 'lucide-react';
+import { Smartphone, LayoutDashboard, Camera, Palette, Monitor, RefreshCw, ShieldCheck, Lock, BellRing } from 'lucide-react';
 import { LanguageSelector } from '../common/LanguageSelector';
 import { useParking } from '../../context/ParkingContext';
 
@@ -11,7 +11,6 @@ interface TopSwitcherProps {
   isPhoneFrame: boolean;
   onTogglePhoneFrame: () => void;
   onResetData: () => void;
-  onOpenDataManager?: () => void;
 }
 
 export const TopSwitcher: React.FC<TopSwitcherProps> = ({
@@ -20,74 +19,68 @@ export const TopSwitcher: React.FC<TopSwitcherProps> = ({
   isPhoneFrame,
   onTogglePhoneFrame,
   onResetData,
-  onOpenDataManager,
 }) => {
-  const { currentAdmin, isAdminAuthenticated, adminUsers } = useParking();
+  const { isAdminAuthenticated, adminUsers } = useParking();
   const pendingCount = adminUsers.filter((a) => a.status === 'pending').length;
-  return (
-    <header className="sticky top-0 z-50 px-3 py-2.5 transition-all">
-      <div className="max-w-7xl mx-auto rounded-2xl bg-[#0B132B]/85 backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.4),0_0_20px_rgba(0,229,255,0.08)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-3">
-        {/* Brand & Campus Node */}
-        <div className="flex items-center gap-3">
-          <div className="relative group cursor-pointer">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#00E5FF] via-[#1D4E8F] to-[#0B132B] p-[1px] shadow-sm flex items-center justify-center">
-              <div className="w-full h-full rounded-xl bg-[#070D18] flex items-center justify-center font-display font-black text-sm text-[#00E5FF]">
-                VP
-              </div>
-            </div>
-            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#00F59B] border-2 border-[#070D18] animate-pulse" />
-          </div>
 
+  return (
+    <header className="sticky top-0 z-50 px-3 py-2 select-none">
+      <div className="max-w-7xl mx-auto rounded-[16px] bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur-md border border-[#DDE5EC] dark:border-[#334155] shadow-sm px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 text-[#0B1F3A] dark:text-[#F1F5F9]">
+        
+        {/* Brand */}
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-[10px] bg-[#0E9F8E] dark:bg-[#14B8A6] text-white font-bold flex items-center justify-center text-sm shadow-sm">
+            P
+          </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="font-display font-extrabold text-sm tracking-tight text-white flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[15px] font-medium tracking-tight text-[#0B1F3A] dark:text-[#F1F5F9]">
                 VisionPark
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-md bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/30">
-                  v2.5
-                </span>
               </span>
-              <span className="hidden md:inline-flex items-center gap-1 text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#00F59B]/15 text-[#00F59B] border border-[#00F59B]/30">
-                <Radio className="w-2.5 h-2.5 animate-pulse" />
-                SIT MANGALURU LIVE
+              <span className="text-[10px] font-medium px-1.5 py-0.2 rounded-[6px] bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6]">
+                v2.5
               </span>
             </div>
-            <p className="text-[10px] text-slate-400 hidden sm:block">
-              Srinivas Institute of Technology · Intelligent ANPR & IoT Matrix
+            <p className="text-[11px] text-[#5B6B7C] dark:text-[#94A3B8] hidden sm:block">
+              Srinivas Institute of Technology
             </p>
           </div>
         </div>
 
-        {/* Mode Switcher Tabs - Driver App & Admin Controls */}
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#070D18]/90 border border-white/10 shadow-inner">
+        {/* Mode Switcher Tabs: User App vs Admin Console */}
+        <div className="flex items-center gap-1 p-1 rounded-[12px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155]">
+          {/* User / Driver App Button (Teal when active) */}
           <button
+            type="button"
             onClick={() => onSelectMode('driver')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${
+            className={`min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[13px] font-medium transition-colors ${
               currentMode === 'driver'
-                ? 'bg-gradient-to-r from-[#00E5FF] to-[#1D4E8F] text-white shadow-[0_0_15px_rgba(0,229,255,0.4)] scale-[1.02]'
-                : 'text-slate-400 hover:text-white hover:bg-white/5'
+                ? 'bg-[#0E9F8E] dark:bg-[#14B8A6] text-white shadow-sm'
+                : 'text-[#5B6B7C] dark:text-[#94A3B8] hover:text-[#0B1F3A] dark:hover:text-[#F1F5F9]'
             }`}
           >
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>Driver App</span>
+            <Smartphone className="w-4 h-4" />
+            <span>User App</span>
           </button>
 
-          {/* Admin Login / Admin Hub */}
+          {/* Admin Hub Button (Amber when active) */}
           <button
+            type="button"
             onClick={() => onSelectMode('admin')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 relative ${
+            className={`min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[13px] font-medium transition-colors relative ${
               currentMode === 'admin'
-                ? 'bg-gradient-to-r from-[#00E5FF] to-[#1D4E8F] text-white shadow-[0_0_15px_rgba(0,229,255,0.4)] scale-[1.02]'
-                : 'text-slate-400 hover:text-white hover:bg-white/5'
+                ? 'bg-[#F5A524] text-[#1A1203] shadow-sm'
+                : 'text-[#5B6B7C] dark:text-[#94A3B8] hover:text-[#0B1F3A] dark:hover:text-[#F1F5F9]'
             }`}
           >
             {isAdminAuthenticated ? (
-              <ShieldCheck className="w-3.5 h-3.5 text-[#00F59B]" />
+              <ShieldCheck className="w-4 h-4" />
             ) : (
-              <Lock className="w-3.5 h-3.5 text-amber-400" />
+              <Lock className="w-4 h-4" />
             )}
-            <span>{isAdminAuthenticated ? 'Admin Hub' : 'Admin Login'}</span>
+            <span>{isAdminAuthenticated ? 'Admin Console' : 'Admin Login'}</span>
             {pendingCount > 0 && !isAdminAuthenticated && (
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[#F5A524] animate-pulse" />
             )}
           </button>
 
@@ -95,75 +88,79 @@ export const TopSwitcher: React.FC<TopSwitcherProps> = ({
           {isAdminAuthenticated && (
             <>
               <button
+                type="button"
                 onClick={() => onSelectMode('simulator')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${
+                className={`min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[13px] font-medium transition-colors ${
                   currentMode === 'simulator'
-                    ? 'bg-gradient-to-r from-[#00E5FF] to-[#1D4E8F] text-white shadow-[0_0_15px_rgba(0,229,255,0.4)] scale-[1.02]'
-                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                    ? 'bg-[#F5A524] text-[#1A1203] shadow-sm'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F9]'
                 }`}
               >
-                <Camera className="w-3.5 h-3.5 text-[#00F59B]" />
-                <span>AI CCTV HUD</span>
+                <Camera className="w-4 h-4" />
+                <span>AI CCTV</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => onSelectMode('sms_alerts')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${
+                className={`min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[13px] font-medium transition-colors ${
                   currentMode === 'sms_alerts'
-                    ? 'bg-gradient-to-r from-[#00E5FF] to-[#1D4E8F] text-white shadow-[0_0_15px_rgba(0,229,255,0.4)] scale-[1.02]'
-                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                    ? 'bg-[#F5A524] text-[#1A1203] shadow-sm'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F9]'
                 }`}
               >
-                <BellRing className="w-3.5 h-3.5 text-[#00E5FF]" />
-                <span>Twilio SMS Alerts</span>
+                <BellRing className="w-4 h-4" />
+                <span className="hidden sm:inline">Twilio SMS</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => onSelectMode('design_system')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${
+                className={`min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[13px] font-medium transition-colors ${
                   currentMode === 'design_system'
-                    ? 'bg-gradient-to-r from-[#00E5FF] to-[#1D4E8F] text-white shadow-[0_0_15px_rgba(0,229,255,0.4)] scale-[1.02]'
-                    : 'text-slate-400 hover:text-white hover:bg-white/5'
+                    ? 'bg-[#F5A524] text-[#1A1203] shadow-sm'
+                    : 'text-[#94A3B8] hover:text-[#F1F5F9]'
                 }`}
               >
-                <Palette className="w-3.5 h-3.5 text-[#00E5FF]" />
-                <span className="hidden sm:inline">Design System</span>
+                <Palette className="w-4 h-4" />
+                <span className="hidden sm:inline">Design Tokens</span>
               </button>
             </>
           )}
         </div>
 
-        {/* Quick Tools: Language Switcher, Frame Toggle & Pilot Reset */}
+        {/* Quick Tools */}
         <div className="flex items-center gap-2">
-          {/* 1-Click Kannada / Language Switcher */}
           <LanguageSelector compact={false} showName={true} align="right" />
 
           {currentMode === 'driver' && (
             <button
+              type="button"
               onClick={onTogglePhoneFrame}
-              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 min-h-[38px] rounded-[10px] text-[12px] font-medium border transition-colors ${
                 isPhoneFrame
-                  ? 'bg-[#00E5FF]/15 border-[#00E5FF]/40 text-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.2)]'
-                  : 'bg-white/5 border-white/10 text-slate-300 hover:text-white hover:bg-white/10'
+                  ? 'bg-[#0E9F8E]/10 border-[#0E9F8E]/30 text-[#0E9F8E] dark:text-[#14B8A6]'
+                  : 'bg-white dark:bg-[#0F172A] border-[#DDE5EC] dark:border-[#334155] text-[#5B6B7C] dark:text-[#94A3B8]'
               }`}
-              title="Toggle iPhone Frame / Full Screen view"
+              title="Toggle Phone Frame / Full Screen"
             >
-              {isPhoneFrame ? <Smartphone className="w-3.5 h-3.5" /> : <Monitor className="w-3.5 h-3.5" />}
+              {isPhoneFrame ? <Smartphone className="w-4 h-4" /> : <Monitor className="w-4 h-4" />}
               <span>{isPhoneFrame ? 'Phone Frame' : 'Full Screen'}</span>
             </button>
           )}
 
           <button
+            type="button"
             onClick={() => {
-              if (confirm('Reset demo state to Srinivas Institute of Technology pilot defaults?')) {
+              if (confirm('Reset demo state to clean pilot defaults?')) {
                 onResetData();
               }
             }}
-            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-[#00E5FF] border border-white/10 hover:border-[#00E5FF]/40 transition-all text-xs flex items-center gap-1"
+            className="p-2 min-h-[38px] rounded-[10px] bg-white dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155] text-[#5B6B7C] dark:text-[#94A3B8] hover:text-[#0E9F8E] transition-colors text-[12px] flex items-center gap-1"
             title="Reset Mock Data"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span className="hidden lg:inline text-[11px]">Reset</span>
+            <RefreshCw className="w-4 h-4" />
+            <span className="hidden lg:inline">Reset</span>
           </button>
         </div>
       </div>

@@ -4,13 +4,10 @@ import {
   Navigation,
   Calendar,
   Wallet,
-  Share2,
-  Car,
-  Clock,
   MapPin,
   ArrowRight,
-  Sparkles,
   FileText,
+  X,
 } from 'lucide-react';
 import { Booking } from '../../types';
 import { QRCodeDisplay } from '../common/QRCodeDisplay';
@@ -38,7 +35,7 @@ export const BookingConfirmedModal: React.FC<BookingConfirmedModalProps> = ({
   if (!isOpen || !booking) return null;
 
   const handleAddToCalendar = () => {
-    alert(`Added booking #${booking.id} to Calendar with 15-minute advance reminder!`);
+    alert(`Added booking #${booking.id} to Calendar with reminder!`);
   };
 
   const handleAddToWallet = () => {
@@ -50,99 +47,90 @@ export const BookingConfirmedModal: React.FC<BookingConfirmedModalProps> = ({
   )}`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-fade-in">
-      <div className="relative w-full max-w-md bg-white dark:bg-[#142036] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in font-sans">
+      <div className="relative w-full max-w-md bg-white dark:bg-[#1E293B] rounded-[20px] shadow-sm border border-[#DDE5EC] dark:border-[#334155] max-h-[92vh] flex flex-col overflow-hidden text-[#0B1F3A] dark:text-[#F1F5F9]">
         {/* Confirmed Banner Header */}
-        <div className="p-5 bg-gradient-to-br from-[#12213A] to-[#1D4E8F] text-white text-center relative overflow-hidden">
-          <div className="w-12 h-12 rounded-2xl bg-[#2FAE7B]/20 text-[#2FAE7B] border border-[#2FAE7B]/30 mx-auto flex items-center justify-center mb-2 shadow-inner">
-            <CheckCircle2 className="w-7 h-7 animate-pulse" />
+        <div className="p-5 bg-[#F5F8FA] dark:bg-[#0F172A] border-b border-[#DDE5EC] dark:border-[#334155] text-center relative">
+          <div className="w-12 h-12 rounded-[14px] bg-[#0E9F8E]/15 text-[#0E9F8E] dark:text-[#14B8A6] mx-auto flex items-center justify-center mb-2">
+            <CheckCircle2 className="w-7 h-7" />
           </div>
-          <h3 className="font-display font-bold text-lg">{t.bookingConfirmed}</h3>
-          <p className="text-xs text-white/80 mt-0.5">Booking Ref: #{booking.id}</p>
+          <h3 className="text-[18px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9]">
+            {t.bookingConfirmed}
+          </h3>
+          <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8] mt-0.5">
+            Ref: #{booking.id}
+          </p>
 
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm"
+            className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155] text-[#5B6B7C] dark:text-[#94A3B8] hover:text-[#0B1F3A] dark:hover:text-[#F1F5F9] flex items-center justify-center text-sm"
           >
-            ✕
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Body Content */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {/* Dominating High-Contrast Contactless QR Pass */}
-          <div className="text-center">
-            <div className="inline-block mx-auto">
-              <QRCodeDisplay
-                value={booking.qrCodeData}
-                size={180}
-                showScanline={true}
-                label={`GATE ENTRY PASS · ${booking.slotNumber}`}
-              />
-            </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 flex items-center justify-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-[#2E9CCA]" />
-              <span>Or drive up — ANPR camera will read plate automatically</span>
-            </p>
-          </div>
-
-          {/* Real-time SMS Confirmation Alert Notice */}
-          <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700/50 text-emerald-900 dark:text-emerald-200 text-xs flex items-center gap-2.5 shadow-sm">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-            <div className="text-[11px] leading-tight">
-              <span className="font-bold">SMS Dispatched:</span> Confirmation text sent to your registered phone number! You'll also receive a reminder 10 mins before expiry.
-            </div>
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {/* Large High-Contrast White QR Pass */}
+          <div className="flex justify-center">
+            <QRCodeDisplay
+              value={booking.qrCodeData}
+              size={220}
+              showScanline={false}
+              label={`ENTRY PASS · ${booking.slotNumber}`}
+              sublabel={`Plate: ${booking.vehiclePlate}`}
+            />
           </div>
 
           {/* Key Reservation Details Card */}
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#12213A] border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-            <div className="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-slate-700">
-              <span className="text-slate-500">Reserved Slot</span>
-              <span className="font-mono font-bold text-base text-[#1D4E8F] dark:text-[#2E9CCA]">
-                {booking.slotNumber} ({booking.floorName})
+          <div className="p-4 rounded-[16px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155] space-y-2 text-[13px]">
+            <div className="flex justify-between items-center pb-2 border-b border-[#DDE5EC] dark:border-[#334155]">
+              <span className="text-[#5B6B7C] dark:text-[#94A3B8]">Reserved Slot</span>
+              <span className="font-mono font-medium text-[16px] text-[#0E9F8E] dark:text-[#14B8A6]">
+                {booking.slotNumber}
               </span>
             </div>
 
             <div className="flex justify-between items-center">
-              <span className="text-slate-500">Facility</span>
-              <span className="font-semibold text-[#12213A] dark:text-white truncate max-w-[200px]">
+              <span className="text-[#5B6B7C] dark:text-[#94A3B8]">Facility</span>
+              <span className="font-medium text-[#0B1F3A] dark:text-[#F1F5F9] truncate max-w-[200px]">
                 {booking.locationName}
               </span>
             </div>
 
             <div className="flex justify-between items-center">
-              <span className="text-slate-500">Authorized Plate</span>
-              <span className="font-mono font-bold text-[#12213A] dark:text-white bg-white dark:bg-slate-800 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+              <span className="text-[#5B6B7C] dark:text-[#94A3B8]">Authorized Plate</span>
+              <span className="font-mono font-medium text-[#0B1F3A] dark:text-[#F1F5F9] bg-white dark:bg-[#1E293B] px-2 py-0.5 rounded-[6px] border border-[#DDE5EC] dark:border-[#334155]">
                 {booking.vehiclePlate}
               </span>
             </div>
 
             <div className="flex justify-between items-center">
-              <span className="text-slate-500">Duration</span>
-              <span className="font-semibold text-[#12213A] dark:text-white">
+              <span className="text-[#5B6B7C] dark:text-[#94A3B8]">Duration</span>
+              <span className="font-medium text-[#0B1F3A] dark:text-[#F1F5F9]">
                 {booking.durationHours} Hours (Expires{' '}
                 {new Date(booking.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
               </span>
             </div>
           </div>
 
-          {/* Auxiliary Action Chips: Navigation & Wallet */}
+          {/* Action Buttons: Navigation & External Maps */}
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={onStartRouteNavigation}
-              className="py-2.5 px-3 rounded-xl bg-[#EBF7FC] dark:bg-[#1E2D48] text-[#1D4E8F] dark:text-[#2E9CCA] font-semibold text-xs border border-[#2E9CCA]/30 flex items-center justify-center gap-1.5 hover:bg-[#d8eef8] transition-colors"
+              className="min-h-[44px] py-2 px-3 rounded-[12px] bg-[#0E9F8E]/10 border border-[#0E9F8E]/30 text-[#0E9F8E] dark:text-[#14B8A6] font-medium text-[13px] flex items-center justify-center gap-1.5 hover:bg-[#0E9F8E]/20 transition-colors"
             >
               <Navigation className="w-4 h-4" />
-              <span>In-App Navigation</span>
+              <span>In-App Guidance</span>
             </button>
 
             <a
               href={googleMapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-1.5 hover:bg-slate-200 transition-colors"
+              className="min-h-[44px] py-2 px-3 rounded-[12px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155] text-[#0B1F3A] dark:text-[#F1F5F9] font-medium text-[13px] flex items-center justify-center gap-1.5 hover:border-[#0E9F8E] transition-colors"
             >
-              <MapPin className="w-4 h-4 text-rose-500" />
+              <MapPin className="w-4 h-4 text-[#E5484D]" />
               <span>Google Maps</span>
             </a>
           </div>
@@ -150,7 +138,7 @@ export const BookingConfirmedModal: React.FC<BookingConfirmedModalProps> = ({
           <div className="flex items-center justify-between gap-2">
             <button
               onClick={handleAddToCalendar}
-              className="flex-1 py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300 flex items-center justify-center gap-1 hover:bg-slate-50"
+              className="flex-1 min-h-[40px] py-1.5 px-2 rounded-[10px] border border-[#DDE5EC] dark:border-[#334155] text-[12px] font-medium text-[#5B6B7C] dark:text-[#94A3B8] flex items-center justify-center gap-1 hover:text-[#0B1F3A]"
             >
               <Calendar className="w-3.5 h-3.5" />
               <span>Add to Calendar</span>
@@ -158,49 +146,35 @@ export const BookingConfirmedModal: React.FC<BookingConfirmedModalProps> = ({
 
             <button
               onClick={handleAddToWallet}
-              className="flex-1 py-2 px-2 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300 flex items-center justify-center gap-1 hover:bg-slate-50"
+              className="flex-1 min-h-[40px] py-1.5 px-2 rounded-[10px] border border-[#DDE5EC] dark:border-[#334155] text-[12px] font-medium text-[#5B6B7C] dark:text-[#94A3B8] flex items-center justify-center gap-1 hover:text-[#0B1F3A]"
             >
               <Wallet className="w-3.5 h-3.5" />
-              <span>Apple / Google Pass</span>
-            </button>
-          </div>
-
-          {/* View Official Tax Receipt & QR Pass button */}
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => setShowReceiptModal(true)}
-              className="py-2.5 px-3 rounded-xl bg-slate-50 dark:bg-[#1E2D48] hover:bg-slate-100 dark:hover:bg-[#253757] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-sm"
-            >
-              <FileText className="w-4 h-4 text-[#00E5FF]" />
-              <span>{t.viewReceipt}</span>
+              <span>Save to Wallet</span>
             </button>
 
             <button
               onClick={() => setShowReceiptModal(true)}
-              className="py-2.5 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-[#00E5FF] border border-cyan-500/40 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-sm"
+              className="flex-1 min-h-[40px] py-1.5 px-2 rounded-[10px] border border-[#DDE5EC] dark:border-[#334155] text-[12px] font-medium text-[#5B6B7C] dark:text-[#94A3B8] flex items-center justify-center gap-1 hover:text-[#0B1F3A]"
             >
-              <Sparkles className="w-4 h-4 text-[#00E5FF]" />
-              <span>{t.scanToVerify}</span>
+              <FileText className="w-3.5 h-3.5" />
+              <span>Receipt</span>
             </button>
           </div>
         </div>
 
-        {/* Primary Sticky Action CTA */}
-        <div className="p-4 bg-white dark:bg-[#142036] border-t border-slate-200 dark:border-slate-800">
+        {/* Primary CTA: Single main button */}
+        <div className="p-4 bg-[#F5F8FA] dark:bg-[#0F172A] border-t border-[#DDE5EC] dark:border-[#334155]">
           <button
-            onClick={() => {
-              onClose();
-              onNavigateToActive();
-            }}
-            className="w-full py-3.5 px-5 rounded-2xl bg-[#12213A] dark:bg-[#2E9CCA] text-white font-semibold text-sm shadow-md hover:bg-[#1D4E8F] active:scale-98 transition-all flex items-center justify-center gap-2"
+            onClick={onNavigateToActive}
+            className="w-full min-h-[44px] py-2.5 px-4 rounded-[12px] bg-[#0E9F8E] hover:bg-[#0B7F72] text-white font-medium text-[14px] shadow-sm transition-colors flex items-center justify-center gap-2"
           >
-            <span>Go to Active Parking Timer</span>
+            <span>View Active Session</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Official Tax Invoice & QR Pass Modal */}
+      {/* Booking Receipt Modal */}
       <BookingReceiptModal
         booking={booking}
         isOpen={showReceiptModal}

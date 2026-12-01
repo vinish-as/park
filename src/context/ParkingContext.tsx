@@ -67,8 +67,8 @@ interface ParkingContextType {
   adminUsers: AdminUser[];
   currentAdmin: AdminUser | null;
   isAdminAuthenticated: boolean;
-  driverTab: 'explore' | 'active' | 'history' | 'profile';
-  setDriverTab: (tab: 'explore' | 'active' | 'history' | 'profile') => void;
+  driverTab: 'explore' | 'active' | 'wallet' | 'history' | 'profile';
+  setDriverTab: (tab: 'explore' | 'active' | 'wallet' | 'history' | 'profile') => void;
   activeParkingModal: ActiveParkingModalType;
   setActiveParkingModal: (modal: ActiveParkingModalType) => void;
   setSelectedLocationId: (id: string) => void;
@@ -548,7 +548,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const activeBooking = bookings.find((b) => b.status === 'active' || b.status === 'confirmed') || null;
 
   // Driver tab state
-  const [driverTab, setDriverTab] = useState<'explore' | 'active' | 'history' | 'profile'>('explore');
+  const [driverTab, setDriverTab] = useState<'explore' | 'active' | 'wallet' | 'history' | 'profile'>('explore');
   const [activeParkingModal, setActiveParkingModal] = useState<ActiveParkingModalType>(null);
 
   // Translations
@@ -1362,7 +1362,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     );
 
     if (matched) {
-      const loggedInUser: UserProfile = { ...matched, isAuthenticated: true };
+      const loggedInUser: UserProfile = { ...matched, isAuthenticated: true, language: 'en' };
       setUser(loggedInUser);
       setSelectedVehicleId(loggedInUser.vehicles.find((v) => v.isDefault)?.id || loggedInUser.vehicles[0]?.id || '');
       broadcastSync({ user: loggedInUser });
@@ -1373,6 +1373,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const loggedInUser: UserProfile = {
       ...user,
       isAuthenticated: true,
+      language: 'en',
       phone: identifier.includes('@') ? user.phone : identifier,
       email: identifier.includes('@') ? identifier : user.email,
     };
@@ -1385,7 +1386,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const loginAsDemoUser = (userId: string) => {
     const matched = DEMO_USERS.find((u) => u.id === userId);
     if (matched) {
-      const loggedInUser: UserProfile = { ...matched, isAuthenticated: true };
+      const loggedInUser: UserProfile = { ...matched, isAuthenticated: true, language: 'en' };
       setUser(loggedInUser);
       setSelectedVehicleId(loggedInUser.vehicles.find((v) => v.isDefault)?.id || loggedInUser.vehicles[0]?.id || '');
       broadcastSync({ user: loggedInUser });
@@ -1489,6 +1490,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       // Approved!
       setCurrentAdmin(existing);
+      setLanguage('en');
       localStorage.setItem(STORAGE_KEYS.CURRENT_ADMIN, JSON.stringify(existing));
       broadcastSync({ currentAdmin: existing });
 

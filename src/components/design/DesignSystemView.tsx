@@ -1,195 +1,162 @@
 import React from 'react';
-import { QRCodeDisplay } from '../common/QRCodeDisplay';
-import { Zap, Check, ArrowRight, Star, Car, Shield, ShieldCheck } from 'lucide-react';
+import {
+  userLightTokens,
+  userDarkTokens,
+  adminDarkTokens,
+  typography,
+  layout,
+} from '../../theme/tokens';
+import { ShieldCheck, CheckCircle2, Lock, ArrowRight, Zap } from 'lucide-react';
 
 export const DesignSystemView: React.FC = () => {
-  const brandColors = [
-    { role: 'Primary (Navy)', hex: '#12213A', usage: 'Headers, primary buttons, nav bar', textDark: false },
-    { role: 'Secondary (Blue)', hex: '#1D4E8F', usage: 'Secondary actions, links, active states', textDark: false },
-    { role: 'Accent (Cyan)', hex: '#2E9CCA', usage: 'Highlights, CTAs, icons, progress indicators', textDark: false },
-    { role: 'Success (Green)', hex: '#2FAE7B', usage: 'Confirmations, "available" slot status', textDark: false },
-    { role: 'Background (Light)', hex: '#F4F7FB', usage: 'App background', textDark: true },
-    { role: 'Surface (Card)', hex: '#FFFFFF', usage: 'Cards, sheets, modals', textDark: true },
-    { role: 'Text (Primary)', hex: '#202733', usage: 'Body text', textDark: false },
-    { role: 'Text (Muted)', hex: '#5A6472', usage: 'Secondary text, captions', textDark: false },
-    { role: 'Border / Divider', hex: '#D9E2EC', usage: 'Card borders, dividers', textDark: true },
-  ];
-
-  const statusColors = [
-    { name: 'Available / Vacant', hex: '#2FAE7B', label: 'Plenty of space (> 5 spots free)' },
-    { name: 'Reserved / Booked', hex: '#E8A33D', label: 'Driver booking active or spot held' },
-    { name: 'Occupied / Full', hex: '#D9534F', label: 'Car detected by AI camera' },
-  ];
-
   return (
-    <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-8 animate-fade-in text-[#202733] dark:text-white">
+    <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-8 animate-fade-in text-[#F1F5F9] font-sans">
       {/* Intro Header */}
       <div>
-        <div className="flex items-center gap-2 mb-1">
-          <div className="w-8 h-8 rounded-xl bg-[#12213A] text-[#2E9CCA] font-bold flex items-center justify-center text-sm">
-            VP
+        <div className="flex items-center gap-2.5 mb-1.5">
+          <div className="w-8 h-8 rounded-[10px] bg-[#0E9F8E] text-white font-bold flex items-center justify-center text-sm shadow-sm">
+            P
           </div>
-          <h2 className="font-display font-extrabold text-2xl">VisionPark Design System & Token Library</h2>
+          <h2 className="text-[22px] sm:text-[24px] font-medium text-[#F1F5F9]">
+            VisionPark Central Theme Tokens
+          </h2>
         </div>
-        <p className="text-xs sm:text-sm text-slate-500">
-          Component specifications, typography scale, and curated brand palette based on the VisionPark brand guidelines.
+        <p className="text-[13px] text-[#94A3B8]">
+          Centralized design tokens for the User app (light & dark) and Admin operator console (dark amber).
         </p>
       </div>
 
-      {/* 1. Brand Palette */}
+      {/* 1. User App Light Tokens */}
       <div className="space-y-3">
-        <h3 className="font-display font-bold text-lg text-[#12213A] dark:text-white pb-2 border-b border-slate-200 dark:border-slate-800">
-          1. Brand Colors & Contrast Tokens
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-          {brandColors.map((color) => (
+        <div className="flex items-center justify-between pb-2 border-b border-[#334155]">
+          <h3 className="text-[16px] font-medium text-[#F1F5F9]">
+            1. User App Tokens (Light Theme)
+          </h3>
+          <span className="text-[12px] font-mono text-[#0E9F8E]">Teal Palette</span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {Object.entries(userLightTokens).map(([key, hex]) => (
             <div
-              key={color.hex}
-              className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#142036] shadow-sm flex items-center gap-3.5"
+              key={key}
+              className="p-3.5 rounded-[16px] border border-[#334155] bg-[#1E293B] shadow-sm flex flex-col justify-between space-y-2"
             >
               <div
-                className="w-14 h-14 rounded-xl border border-black/10 flex-shrink-0 shadow-inner flex items-center justify-center font-mono font-bold text-[10px]"
-                style={{ backgroundColor: color.hex, color: color.textDark ? '#202733' : '#FFFFFF' }}
+                className="w-full h-12 rounded-[10px] border border-black/10 flex items-center justify-center font-mono text-[11px] font-medium"
+                style={{
+                  backgroundColor: hex,
+                  color: ['#FFFFFF', '#F5F8FA', '#DDE5EC'].includes(hex) ? '#0B1F3A' : '#FFFFFF',
+                }}
               >
-                {color.hex}
+                {hex}
               </div>
               <div>
-                <div className="font-bold text-xs text-[#12213A] dark:text-white">{color.role}</div>
-                <div className="font-mono text-[11px] text-[#2E9CCA] font-semibold">{color.hex}</div>
-                <div className="text-[11px] text-slate-500 leading-tight mt-0.5">{color.usage}</div>
+                <div className="font-medium text-[13px] text-[#F1F5F9] capitalize">{key}</div>
+                <div className="font-mono text-[11px] text-[#94A3B8]">{hex}</div>
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* 2. Status Indicators */}
+      {/* 2. Admin App Dark Tokens */}
       <div className="space-y-3">
-        <h3 className="font-display font-bold text-lg text-[#12213A] dark:text-white pb-2 border-b border-slate-200 dark:border-slate-800">
-          2. Slot & Gate Status Colors
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {statusColors.map((st) => (
+        <div className="flex items-center justify-between pb-2 border-b border-[#334155]">
+          <h3 className="text-[16px] font-medium text-[#F1F5F9]">
+            2. Admin App Tokens (Dark Theme)
+          </h3>
+          <span className="text-[12px] font-mono text-[#F5A524]">Amber-on-Dark Console</span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {Object.entries(adminDarkTokens).map(([key, hex]) => (
             <div
-              key={st.name}
-              className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#142036] shadow-sm flex items-center gap-3"
+              key={key}
+              className="p-3.5 rounded-[16px] border border-[#334155] bg-[#1E293B] shadow-sm flex flex-col justify-between space-y-2"
             >
-              <span className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: st.hex }} />
+              <div
+                className="w-full h-12 rounded-[10px] border border-white/10 flex items-center justify-center font-mono text-[11px] font-medium"
+                style={{
+                  backgroundColor: hex,
+                  color: hex === '#F5A524' ? '#1A1203' : ['#F1F5F9', '#94A3B8'].includes(hex) ? '#0F172A' : '#FFFFFF',
+                }}
+              >
+                {hex}
+              </div>
               <div>
-                <span className="font-bold text-xs" style={{ color: st.hex }}>
-                  {st.name}
-                </span>
-                <p className="text-[11px] text-slate-500">{st.label}</p>
+                <div className="font-medium text-[13px] text-[#F1F5F9] capitalize">{key}</div>
+                <div className="font-mono text-[11px] text-[#94A3B8]">{hex}</div>
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* 3. Typography Scale */}
+      {/* 3. User App Dark Mode Tokens */}
       <div className="space-y-3">
-        <h3 className="font-display font-bold text-lg text-[#12213A] dark:text-white pb-2 border-b border-slate-200 dark:border-slate-800">
-          3. Typography Hierarchy
-        </h3>
-        <div className="p-5 rounded-3xl bg-white dark:bg-[#142036] border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-          <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
-            <span className="text-[10px] font-mono text-slate-400 block mb-1">Display (28-32px Bold)</span>
-            <div className="font-display font-extrabold text-2xl sm:text-3xl text-[#12213A] dark:text-white">
-              Intelligent Parking Detection
+        <div className="flex items-center justify-between pb-2 border-b border-[#334155]">
+          <h3 className="text-[16px] font-medium text-[#F1F5F9]">
+            3. User App Optional Dark Theme Tokens (#14B8A6 Primary)
+          </h3>
+          <span className="text-[12px] font-mono text-[#14B8A6]">Dark Teal Accent</span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {Object.entries(userDarkTokens).map(([key, hex]) => (
+            <div
+              key={key}
+              className="p-3.5 rounded-[16px] border border-[#334155] bg-[#1E293B] shadow-sm flex flex-col justify-between space-y-2"
+            >
+              <div
+                className="w-full h-12 rounded-[10px] border border-white/10 flex items-center justify-center font-mono text-[11px] font-medium"
+                style={{
+                  backgroundColor: hex,
+                  color: ['#F1F5F9', '#94A3B8'].includes(hex) ? '#0F172A' : '#FFFFFF',
+                }}
+              >
+                {hex}
+              </div>
+              <div>
+                <div className="font-medium text-[13px] text-[#F1F5F9] capitalize">{key}</div>
+                <div className="font-mono text-[11px] text-[#94A3B8]">{hex}</div>
+              </div>
             </div>
-          </div>
-
-          <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
-            <span className="text-[10px] font-mono text-slate-400 block mb-1">H2 (18-20px Semibold)</span>
-            <div className="font-display font-bold text-lg text-[#12213A] dark:text-white">
-              Nearby Smart Parking Facilities
-            </div>
-          </div>
-
-          <div className="pb-3 border-b border-slate-100 dark:border-slate-800">
-            <span className="text-[10px] font-mono text-slate-400 block mb-1">Body (14-15px Regular)</span>
-            <p className="text-sm text-slate-700 dark:text-slate-300 max-w-xl">
-              VisionPark combines overhead camera AI slot detection with contactless license plate recognition for effortless parking.
-            </p>
-          </div>
-
-          <div>
-            <span className="text-[10px] font-mono text-slate-400 block mb-1">Caption & Meta (11-12px)</span>
-            <div className="text-xs text-slate-500 font-medium">
-              Verified by 24/7 CCTV Sensors · 15 min free grace period · GSTIN 29AAACV4481P1Z9
-            </div>
-          </div>
+          ))}
         </div>
       </div>
 
-      {/* 4. Component Gallery */}
-      <div className="space-y-3">
-        <h3 className="font-display font-bold text-lg text-[#12213A] dark:text-white pb-2 border-b border-slate-200 dark:border-slate-800">
-          4. Reusable UI Components
+      {/* 4. Frame, Corners & Typography Rules */}
+      <div className="space-y-4">
+        <h3 className="text-[16px] font-medium text-[#F1F5F9] pb-2 border-b border-[#334155]">
+          4. Layout & Typography Rules
         </h3>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Buttons */}
-          <div className="p-4 rounded-3xl bg-white dark:bg-[#142036] border border-slate-200 dark:border-slate-800 space-y-3">
-            <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400">Buttons & CTAs</h4>
-            <div className="flex flex-wrap gap-2">
-              <button className="px-4 py-2 rounded-xl bg-[#12213A] text-white text-xs font-semibold shadow-sm hover:bg-[#1D4E8F]">
-                Primary Navy Button
-              </button>
-              <button className="px-4 py-2 rounded-xl bg-[#2E9CCA] text-white text-xs font-semibold shadow-sm hover:bg-[#2587b0]">
-                Accent Cyan Button
-              </button>
-              <button className="px-4 py-2 rounded-xl bg-[#2FAE7B] text-white text-xs font-semibold shadow-sm hover:bg-[#279469]">
-                Success Green CTA
-              </button>
-              <button className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
-                Outline Action
-              </button>
-            </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-[13px]">
+          <div className="p-4 rounded-[16px] bg-[#1E293B] border border-[#334155] space-y-2">
+            <h4 className="font-medium text-[#F1F5F9]">Typography Hierarchy</h4>
+            <ul className="space-y-1 text-[#94A3B8]">
+              <li>• Titles: 22 to 24 px medium</li>
+              <li>• Section headers: 16 to 18 px medium</li>
+              <li>• Body: 14 px normal</li>
+              <li>• Captions: 12 px</li>
+              <li>• Text contrast ≥ 4.5:1 everywhere</li>
+            </ul>
           </div>
 
-          {/* Badges & Pills */}
-          <div className="p-4 rounded-3xl bg-white dark:bg-[#142036] border border-slate-200 dark:border-slate-800 space-y-3">
-            <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400">Badges & Status Pills</h4>
-            <div className="flex flex-wrap gap-2">
-              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-[#2FAE7B] border border-emerald-200 dark:bg-emerald-950/40">
-                ● 14 spots free
-              </span>
-              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-[#E8A33D] border border-amber-200 dark:bg-amber-950/40">
-                ● Limited (2 spots)
-              </span>
-              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-[#D9534F] border border-rose-200 dark:bg-rose-950/40">
-                ● Lot Full
-              </span>
-              <span className="px-2 py-0.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 flex items-center gap-1">
-                <Zap className="w-3 h-3" /> EV Fast Charge
-              </span>
-            </div>
+          <div className="p-4 rounded-[16px] bg-[#1E293B] border border-[#334155] space-y-2">
+            <h4 className="font-medium text-[#F1F5F9]">Corner Radii</h4>
+            <ul className="space-y-1 text-[#94A3B8]">
+              <li>• 12 px on inputs and buttons</li>
+              <li>• 16 px on cards</li>
+              <li>• 18 to 20 px on bottom sheets</li>
+              <li>• Min 44 px tap targets</li>
+            </ul>
           </div>
 
-          {/* Skeleton Loaders */}
-          <div className="p-4 rounded-3xl bg-white dark:bg-[#142036] border border-slate-200 dark:border-slate-800 space-y-3">
-            <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400">
-              Skeleton Loaders (Shimmer Effect)
-            </h4>
-            <div className="space-y-2">
-              <div className="h-4 w-3/4 rounded-lg skeleton-shimmer" />
-              <div className="h-3 w-1/2 rounded-lg skeleton-shimmer" />
-              <div className="h-8 w-full rounded-xl skeleton-shimmer" />
-            </div>
-          </div>
-
-          {/* Vector Scannable QR Pass */}
-          <div className="p-4 rounded-3xl bg-white dark:bg-[#142036] border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <div>
-              <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400 mb-1">
-                Contactless QR Gate Pass
-              </h4>
-              <p className="text-xs text-slate-500 max-w-xs">
-                Rendered with dynamic laser scanline animation for gate barrier scanners.
-              </p>
-            </div>
-            <QRCodeDisplay value="VP-DEMO|MH02CZ4481|A07" size={90} showScanline={true} />
+          <div className="p-4 rounded-[16px] bg-[#1E293B] border border-[#334155] space-y-2">
+            <h4 className="font-medium text-[#F1F5F9]">Consistent Status Rules</h4>
+            <ul className="space-y-1 text-[#94A3B8]">
+              <li>• Green / Teal (#0E9F8E / #22C55E) = Available</li>
+              <li>• Amber (#F5A524) = Reserved / Limited</li>
+              <li>• Red (#E5484D / #EF4444) = Full / Occupied</li>
+              <li>• Very light elevation, no heavy neon</li>
+            </ul>
           </div>
         </div>
       </div>

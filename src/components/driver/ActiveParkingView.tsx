@@ -427,9 +427,9 @@ export const ActiveParkingView: React.FC<ActiveParkingViewProps> = ({ onSessionF
         <div className="grid grid-cols-2 gap-3 mt-6">
           <button
             onClick={() => setShowExtendModal(true)}
-            className="py-3 px-4 rounded-2xl bg-[#EBF7FC] dark:bg-[#1E2D48] text-[#1D4E8F] dark:text-[#2E9CCA] font-semibold text-xs border border-[#2E9CCA]/40 flex items-center justify-center gap-1.5 hover:bg-[#d8eef8] dark:hover:bg-[#25395c] active:scale-98 transition-all shadow-sm"
+            className="min-h-[44px] py-2.5 px-4 rounded-[12px] bg-[#F5F8FA] dark:bg-[#0F172A] text-[#0B1F3A] dark:text-[#F1F5F9] font-medium text-[14px] border border-[#DDE5EC] dark:border-[#334155] flex items-center justify-center gap-1.5 hover:border-[#0E9F8E] active:scale-98 transition-all shadow-sm"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 text-[#0E9F8E] dark:text-[#14B8A6]" />
             <span>{t.extendParking}</span>
           </button>
 
@@ -441,10 +441,10 @@ export const ActiveParkingView: React.FC<ActiveParkingViewProps> = ({ onSessionF
                 setShowExitQr(!showExitQr);
               }
             }}
-            className={`py-3 px-4 rounded-2xl font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-98 transition-all shadow-sm ${
+            className={`min-h-[44px] py-2.5 px-4 rounded-[12px] font-medium text-[14px] flex items-center justify-center gap-1.5 active:scale-98 transition-all shadow-sm ${
               isExpired && !isFinePaid
-                ? 'bg-rose-500/20 border border-rose-500/50 text-rose-500 hover:bg-rose-500/30'
-                : 'bg-[#12213A] dark:bg-[#2E9CCA] text-white hover:bg-[#1D4E8F] dark:hover:bg-[#2587b0]'
+                ? 'bg-[#E5484D] text-white hover:bg-[#d03d42]'
+                : 'bg-[#0E9F8E] hover:bg-[#0B7F72] dark:bg-[#14B8A6] dark:hover:bg-[#0D9488] text-white'
             }`}
           >
             {isExpired && !isFinePaid ? (
@@ -464,35 +464,38 @@ export const ActiveParkingView: React.FC<ActiveParkingViewProps> = ({ onSessionF
         {/* View Full Official QR Receipt & Pass Button */}
         <button
           onClick={() => setShowReceiptModal(true)}
-          className="w-full mt-3 py-2.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200/80 dark:bg-[#1A2844] dark:hover:bg-[#22355a] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition-all shadow-sm"
+          className="w-full min-h-[44px] mt-3 py-2 px-4 rounded-[12px] bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155] text-[#5B6B7C] dark:text-[#94A3B8] hover:text-[#0B1F3A] dark:hover:text-[#F1F5F9] font-medium text-[13px] flex items-center justify-center gap-2 transition-all"
         >
-          <FileText className="w-4 h-4 text-[#2E9CCA]" />
+          <FileText className="w-4 h-4 text-[#0E9F8E] dark:text-[#14B8A6]" />
           <span>View Digital Tax Invoice & QR Receipt</span>
         </button>
       </div>
 
-      {/* Exit QR Pass Dropdown */}
+      {/* Large high-contrast QR entry/exit screen, white background, nothing competing for attention */}
       {showExitQr && (!isExpired || isFinePaid) && (
-        <div className="p-5 rounded-3xl bg-white dark:bg-[#142036] border border-slate-200 dark:border-slate-700 shadow-xl text-center animate-fade-in">
-          <h4 className="font-display font-bold text-sm text-[#12213A] dark:text-white mb-1">
-            Contactless Exit Gate Pass
-          </h4>
-          <p className="text-xs text-slate-500 mb-4">
-            Display at exit boom barrier, or camera will automatically scan plate {activeBooking.vehiclePlate}
-          </p>
+        <div className="p-6 rounded-[20px] bg-white text-[#0B1F3A] border border-[#DDE5EC] shadow-sm text-center animate-fade-in space-y-4">
+          <div>
+            <h4 className="text-[20px] font-medium text-[#0B1F3A] leading-tight">
+              Contactless Exit Gate Pass
+            </h4>
+            <p className="text-[13px] text-[#5B6B7C] mt-1">
+              Hold up to exit scanner, or camera will automatically scan plate {activeBooking.vehiclePlate}
+            </p>
+          </div>
 
-          <div className="inline-block mx-auto mb-4">
+          <div className="flex justify-center py-1">
             <QRCodeDisplay
               value={`EXIT|${activeBooking.id}|${activeBooking.vehiclePlate}|${isFinePaid ? 'FINE_PAID' : 'COMPLETED'}`}
-              size={180}
-              showScanline={true}
+              size={240}
+              showScanline={false}
               label={`EXIT PASS · #${activeBooking.id}`}
+              sublabel={`Slot: ${activeBooking.slotNumber}`}
             />
           </div>
 
           <button
             onClick={handleExitGate}
-            className="w-full py-3 rounded-2xl bg-[#2FAE7B] hover:bg-[#279469] text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-md active:scale-98 transition-all"
+            className="w-full min-h-[44px] py-2.5 px-4 rounded-[12px] bg-[#0E9F8E] hover:bg-[#0B7F72] text-white font-medium text-[14px] flex items-center justify-center gap-2 shadow-sm active:scale-98 transition-all"
           >
             <CheckCircle className="w-4 h-4" />
             <span>Simulate Passing Exit Gate (Frees Slot)</span>

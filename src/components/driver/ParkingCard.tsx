@@ -1,5 +1,5 @@
 import React from 'react';
-import { Star, MapPin, Zap, Shield, Car, ArrowRight } from 'lucide-react';
+import { Star, MapPin, Zap, ArrowRight } from 'lucide-react';
 import { ParkingLocation } from '../../types';
 import { useParking } from '../../context/ParkingContext';
 import { getLocalizedLocationName } from '../../utils/translations';
@@ -17,7 +17,7 @@ export const ParkingCard: React.FC<ParkingCardProps> = ({
   onSelect,
   onBookNow,
 }) => {
-  const { language, t } = useParking();
+  const { language } = useParking();
   const localizedName = getLocalizedLocationName(location.name, language);
   const localizedTagline = getLocalizedLocationName(location.tagline, language);
 
@@ -37,15 +37,15 @@ export const ParkingCard: React.FC<ParkingCardProps> = ({
   return (
     <div
       onClick={onSelect}
-      className={`group relative rounded-2xl bg-white dark:bg-[#162235] border transition-all duration-200 overflow-hidden shadow-sm hover:shadow-md cursor-pointer ${
+      className={`group relative rounded-[16px] bg-white dark:bg-[#1E293B] border transition-all duration-200 overflow-hidden shadow-sm hover:shadow cursor-pointer ${
         isSelected
-          ? 'border-[#2E9CCA] ring-2 ring-[#2E9CCA]/30 dark:ring-[#2E9CCA]/20'
-          : 'border-slate-200 dark:border-slate-800'
+          ? 'border-[#0E9F8E] dark:border-[#14B8A6] ring-2 ring-[#0E9F8E]/20'
+          : 'border-[#DDE5EC] dark:border-[#334155]'
       }`}
     >
-      <div className="flex p-3 gap-3">
-        {/* Thumbnail with overlay badges */}
-        <div className="relative w-28 h-28 rounded-xl overflow-hidden flex-shrink-0 bg-slate-100">
+      <div className="flex p-3.5 gap-3.5">
+        {/* Thumbnail */}
+        <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-[12px] overflow-hidden flex-shrink-0 bg-[#F5F8FA] dark:bg-[#0F172A]">
           <img
             src={location.photoUrl}
             alt={localizedName}
@@ -53,14 +53,14 @@ export const ParkingCard: React.FC<ParkingCardProps> = ({
             loading="lazy"
           />
           {/* Distance Badge */}
-          <div className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/60 backdrop-blur-sm text-[10px] font-semibold text-white flex items-center gap-0.5">
-            <MapPin className="w-2.5 h-2.5 text-[#2E9CCA]" />
+          <div className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-[6px] bg-[#0B1F3A]/75 text-[11px] font-medium text-white flex items-center gap-0.5">
+            <MapPin className="w-3 h-3 text-[#0E9F8E] dark:text-[#14B8A6]" />
             <span>{location.distanceKm} km</span>
           </div>
 
           {/* Rating */}
-          <div className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-white/90 dark:bg-black/80 backdrop-blur-sm text-[10px] font-bold text-[#12213A] dark:text-white flex items-center gap-0.5 shadow-sm">
-            <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+          <div className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded-[6px] bg-white/95 dark:bg-[#0F172A]/90 text-[11px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9] flex items-center gap-0.5 shadow-sm">
+            <Star className="w-3 h-3 fill-[#F5A524] text-[#F5A524]" />
             <span>{location.rating}</span>
           </div>
         </div>
@@ -69,52 +69,52 @@ export const ParkingCard: React.FC<ParkingCardProps> = ({
         <div className="flex-1 min-w-0 flex flex-col justify-between">
           <div>
             <div className="flex items-start justify-between gap-1 mb-0.5">
-              <h4 className="font-display font-bold text-sm text-[#12213A] dark:text-white truncate">
+              <h4 className="text-[16px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9] truncate">
                 {localizedName}
               </h4>
             </div>
 
-            <p className="text-[11px] text-slate-500 line-clamp-1 mb-2">
+            <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8] line-clamp-1 mb-2">
               {localizedTagline}
             </p>
 
             {/* Live Availability Status Pill */}
             <div className="flex items-center gap-2 mb-2">
               <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[12px] font-medium ${
                   isFull
-                    ? 'bg-rose-50 text-[#D9534F] border border-rose-200 dark:bg-rose-950/30'
+                    ? 'bg-[#E5484D]/10 text-[#E5484D] border border-[#E5484D]/25'
                     : isLimited
-                    ? 'bg-amber-50 text-[#E8A33D] border border-amber-200 dark:bg-amber-950/30'
-                    : 'bg-emerald-50 text-[#2FAE7B] border border-emerald-200 dark:bg-emerald-950/30'
+                    ? 'bg-[#F5A524]/10 text-[#F5A524] border border-[#F5A524]/25'
+                    : 'bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6] border border-[#0E9F8E]/25'
                 }`}
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    isFull ? 'bg-[#D9534F]' : isLimited ? 'bg-[#E8A33D]' : 'bg-[#2FAE7B] animate-pulse'
+                    isFull ? 'bg-[#E5484D]' : isLimited ? 'bg-[#F5A524]' : 'bg-[#0E9F8E] dark:bg-[#14B8A6]'
                   }`}
                 />
                 <span>
-                  {isFull ? 'Lot Full' : `${availableSlots} spots free`}
+                  {isFull ? 'Full' : `${availableSlots} slots free`}
                 </span>
               </span>
 
               {location.amenities.hasEV && (
-                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 text-[10px] font-semibold">
-                  <Zap className="w-2.5 h-2.5" /> EV
+                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[6px] bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6] text-[11px] font-medium">
+                  <Zap className="w-3 h-3" /> EV
                 </span>
               )}
             </div>
           </div>
 
-          {/* Pricing & CTA */}
-          <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
+          {/* Pricing & Single "Reserve slot" button */}
+          <div className="flex items-center justify-between pt-2 border-t border-[#DDE5EC] dark:border-[#334155]">
             <div>
-              <span className="text-[10px] text-slate-400 block -mb-0.5">Starting at</span>
-              <span className="font-display font-bold text-base text-[#12213A] dark:text-white">
+              <span className="text-[11px] text-[#5B6B7C] dark:text-[#94A3B8] block">Price</span>
+              <span className="text-[16px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9]">
                 ₹{location.hourlyRate}
               </span>
-              <span className="text-[11px] text-slate-500 font-normal">/hr</span>
+              <span className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8]">/hr</span>
             </div>
 
             <button
@@ -124,10 +124,10 @@ export const ParkingCard: React.FC<ParkingCardProps> = ({
                 onBookNow();
               }}
               disabled={isFull}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#12213A] dark:bg-[#1D4E8F] hover:bg-[#1D4E8F] text-white text-xs font-semibold shadow-sm active:scale-95 disabled:opacity-40 disabled:pointer-events-none transition-all"
+              className="min-h-[44px] px-3.5 py-2 rounded-[12px] bg-[#0E9F8E] hover:bg-[#0B7F72] dark:bg-[#14B8A6] dark:hover:bg-[#0D9488] text-white text-[14px] font-medium shadow-sm active:scale-98 disabled:opacity-40 disabled:pointer-events-none transition-all flex items-center gap-1.5"
             >
-              <span>Book</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Reserve slot</span>
+              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </div>

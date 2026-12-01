@@ -251,253 +251,169 @@ export const TwilioAlertHub: React.FC = () => {
   const progressPercent = totalSeconds > 0 ? ((totalSeconds - remainingSeconds) / totalSeconds) * 100 : 0;
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 py-6 sm:py-8 space-y-6">
+    <div className="w-full space-y-4 text-[#F1F5F9]">
       {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B132B]/95 via-[#101D3A]/90 to-[#070D18] border border-white/10 p-6 sm:p-8 shadow-[0_12px_40px_rgba(0,0,0,0.5),0_0_25px_rgba(0,229,255,0.08)]">
-        {/* Glow orb */}
-        <div className="absolute -top-16 -right-16 w-64 h-64 bg-[#00E5FF]/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-[#00F59B]/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-[#00E5FF]/15 text-[#00E5FF] border border-[#00E5FF]/30 flex items-center gap-1.5 shadow-sm">
-                <Radio className="w-3 h-3 animate-pulse text-[#00F59B]" />
-                TWILIO CLOUD SMS DISPATCHER
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-white/5 text-slate-300 border border-white/10">
-                Port 5000 Express Gateway
-              </span>
+      <div className="rounded-[16px] bg-[#1E293B] border border-[#334155] p-3.5 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-[8px] bg-[#22C55E]/15 text-[#22C55E] flex items-center justify-center">
+              <Radio className="w-4 h-4 animate-pulse" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-display font-extrabold text-white tracking-tight flex items-center gap-3">
-              Twilio SMS Messaging & 5-Min Expiry Alert
-              <Sparkles className="w-6 h-6 text-[#00E5FF] hidden sm:block" />
-            </h1>
-            <p className="text-sm text-slate-300 mt-1 max-w-2xl leading-relaxed">
-              Real-time SMS notification infrastructure for Srinivas Institute SmartPark. Send direct test SMS or run automated countdown timers that notify drivers exactly 5 minutes prior to parking expiration.
-            </p>
+            <div>
+              <h2 className="text-[14px] font-bold text-[#F1F5F9]">
+                Twilio SMS Dispatcher
+              </h2>
+              <p className="text-[11px] text-[#94A3B8]">
+                Driver alerts & 5-min expiry warnings
+              </p>
+            </div>
           </div>
 
           {/* Gateway Status Badge */}
-          <div className="flex flex-col items-start md:items-end gap-2 shrink-0">
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-[#070D18]/80 border border-white/10 backdrop-blur-md">
-              <span
-                className={`w-2.5 h-2.5 rounded-full ${
-                  serverOnline ? 'bg-[#00F59B] animate-pulse' : serverOnline === false ? 'bg-rose-500' : 'bg-amber-400'
-                }`}
-              />
-              <div className="text-left">
-                <div className="text-[11px] font-bold text-white flex items-center gap-1">
-                  {serverOnline ? 'Express Server Online' : serverOnline === false ? 'Server Offline' : 'Connecting...'}
-                </div>
-                <div className="text-[10px] font-mono text-slate-400">
-                  {twilioConfigured ? `Twilio: ${senderPhone || 'Active'}` : 'Twilio Initialized'}
-                </div>
-              </div>
-              <button
-                onClick={checkHealth}
-                disabled={isCheckingServer}
-                className="ml-2 p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all"
-                title="Refresh Status"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isCheckingServer ? 'animate-spin text-[#00E5FF]' : ''}`} />
-              </button>
-            </div>
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[#0F172A] border border-[#334155]">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                serverOnline ? 'bg-[#22C55E] animate-pulse' : serverOnline === false ? 'bg-[#EF4444]' : 'bg-[#F5A524]'
+              }`}
+            />
+            <span className="text-[10px] font-mono text-[#F1F5F9]">
+              {serverOnline ? 'Online' : serverOnline === false ? 'Offline' : 'Connecting'}
+            </span>
+            <button
+              onClick={checkHealth}
+              disabled={isCheckingServer}
+              className="p-0.5 rounded text-[#94A3B8] hover:text-[#F1F5F9]"
+              title="Refresh"
+            >
+              <RefreshCw className={`w-3 h-3 ${isCheckingServer ? 'animate-spin text-[#F5A524]' : ''}`} />
+            </button>
           </div>
         </div>
 
         {/* Tab Navigation Controls */}
-        <div className="mt-6 flex flex-wrap gap-2 border-t border-white/10 pt-5">
+        <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#0F172A] rounded-[10px] border border-[#334155]">
           <button
             onClick={() => setActiveTab('timer')}
-            className={`flex items-center gap-2.5 px-5 py-2.5 rounded-xl font-display text-xs sm:text-sm font-bold transition-all duration-200 ${
+            className={`py-1.5 px-2 rounded-[8px] text-[11.5px] font-semibold transition-colors flex items-center justify-center gap-1.5 ${
               activeTab === 'timer'
-                ? 'bg-gradient-to-r from-[#00E5FF] to-[#1D4E8F] text-white shadow-[0_0_20px_rgba(0,229,255,0.4)] scale-[1.02]'
-                : 'bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 border border-white/5'
+                ? 'bg-[#F5A524] text-[#1A1203]'
+                : 'text-[#94A3B8] hover:text-[#F1F5F9]'
             }`}
           >
-            <Timer className="w-4 h-4" />
-            <span>Timer with 10-Min Alert</span>
+            <Timer className="w-3.5 h-3.5" />
+            <span>5-Min Alert Timer</span>
             {isTimerRunning && (
-              <span className="w-2 h-2 rounded-full bg-[#00F59B] animate-ping ml-1" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-ping" />
             )}
           </button>
 
           <button
             onClick={() => setActiveTab('direct')}
-            className={`flex items-center gap-2.5 px-5 py-2.5 rounded-xl font-display text-xs sm:text-sm font-bold transition-all duration-200 ${
+            className={`py-1.5 px-2 rounded-[8px] text-[11.5px] font-semibold transition-colors flex items-center justify-center gap-1.5 ${
               activeTab === 'direct'
-                ? 'bg-gradient-to-r from-[#00E5FF] to-[#1D4E8F] text-white shadow-[0_0_20px_rgba(0,229,255,0.4)] scale-[1.02]'
-                : 'bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 border border-white/5'
+                ? 'bg-[#F5A524] text-[#1A1203]'
+                : 'text-[#94A3B8] hover:text-[#F1F5F9]'
             }`}
           >
-            <Send className="w-4 h-4" />
-            <span>Direct SMS Sender</span>
+            <Send className="w-3.5 h-3.5" />
+            <span>Direct SMS</span>
           </button>
         </div>
       </div>
 
-      {/* Live Parking Context Sync Card */}
-      {activeBooking && (
-        <div className="rounded-2xl bg-gradient-to-r from-[#00E5FF]/10 via-[#1D4E8F]/15 to-[#0B132B] border border-[#00E5FF]/30 p-4 flex flex-wrap items-center justify-between gap-3 shadow-[0_0_15px_rgba(0,229,255,0.1)]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#00E5FF]/20 border border-[#00E5FF]/40 flex items-center justify-center text-[#00E5FF]">
-              <Car className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-display font-bold text-sm text-white">
-                  Active Parking Session: {activeBooking.slotNumber} ({activeBooking.locationName})
-                </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#00F59B]/20 text-[#00F59B] border border-[#00F59B]/40 animate-pulse">
-                  LIVE SESSION
-                </span>
-              </div>
-              <p className="text-xs text-slate-300">
-                Driver: <span className="text-white font-medium">{user.name}</span> · Registered Phone:{' '}
-                <span className="font-mono text-[#00E5FF]">{user.phone || '+918765432100'}</span> · Ends at:{' '}
-                <span className="font-mono text-white">
-                  {new Date(activeBooking.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </span>
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={() => {
-              setTimerPhone(user.phone || '+918765432100');
-              setTimerCustomMsg(
-                `⚠️ SmartPark SIT Alert: Your reserved slot ${activeBooking.slotNumber} expires in 10 mins (${new Date(activeBooking.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}). Please extend on the app!`
-              );
-              setActiveTab('timer');
-            }}
-            className="px-3.5 py-1.5 rounded-xl bg-[#00E5FF]/20 hover:bg-[#00E5FF]/30 text-[#00E5FF] border border-[#00E5FF]/40 text-xs font-bold transition-all flex items-center gap-1.5"
-          >
-            <Zap className="w-3.5 h-3.5" />
-            Sync to 10-Min Alert Timer
-          </button>
-        </div>
-      )}
-
-      {/* SECTION 1: TIMER WITH 10-MIN ALERT TAB */}
+      {/* SECTION 1: TIMER WITH 5-MIN ALERT TAB */}
       {activeTab === 'timer' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column: Timer Display & Controls */}
-          <div className="lg:col-span-7 rounded-3xl bg-[#0B132B]/85 border border-white/10 p-6 shadow-xl flex flex-col justify-between">
+        <div className="space-y-4">
+          {/* Timer Display & Controls */}
+          <div className="rounded-[16px] bg-[#1E293B] border border-[#334155] p-4 shadow-sm space-y-3">
             <div>
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <Timer className="w-5 h-5 text-[#00E5FF]" />
-                  <h2 className="text-lg font-display font-bold text-white">
-                    Smart Parking Countdown Timer
-                  </h2>
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-1.5">
+                  <Timer className="w-4 h-4 text-[#F5A524]" />
+                  <h3 className="text-sm font-semibold text-[#F1F5F9]">
+                    Parking Countdown
+                  </h3>
                 </div>
-                {/* 10-min trigger badge */}
-                <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 flex items-center gap-1">
+                {/* 5-min trigger badge */}
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#F5A524]/15 text-[#F5A524] border border-[#F5A524]/30 flex items-center gap-1">
                   <BellRing className="w-3 h-3" />
-                  SMS at 10:00 Mark
+                  SMS at 05:00
                 </span>
               </div>
 
-              {/* Digital Neon Countdown Gauge */}
-              <div className="relative my-6 p-8 rounded-3xl bg-gradient-to-b from-[#070D18] to-[#0A1220] border border-white/10 flex flex-col items-center justify-center text-center overflow-hidden shadow-inner">
-                {/* Glow ring */}
-                <div
-                  className={`absolute inset-0 transition-opacity duration-700 pointer-events-none ${
-                    isTimerRunning
-                      ? remainingSeconds <= 600
-                        ? 'bg-amber-500/10'
-                        : 'bg-[#00E5FF]/10'
-                      : 'bg-transparent'
-                  }`}
-                />
-
-                <span className="text-xs font-mono tracking-widest uppercase text-slate-400 mb-1 flex items-center gap-1.5">
+              {/* Digital Countdown Gauge */}
+              <div className="relative my-3 p-4 rounded-[14px] bg-[#0F172A] border border-[#334155] flex flex-col items-center justify-center text-center shadow-inner">
+                <span className="text-[10px] font-mono tracking-wider uppercase text-[#94A3B8] mb-1 flex items-center gap-1.5">
                   {isTimerRunning ? (
                     <>
-                      <span className="w-2 h-2 rounded-full bg-[#00F59B] animate-ping" />
-                      Session Countdown In Progress
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-ping" />
+                      Session In Progress
                     </>
                   ) : remainingSeconds === 0 ? (
-                    <span className="text-rose-400">Timer Expired</span>
+                    <span className="text-[#EF4444]">Timer Expired</span>
                   ) : (
-                    'Timer Ready / Paused'
+                    'Ready / Paused'
                   )}
                 </span>
 
-                {/* Big Time Readout */}
+                {/* Time Readout */}
                 <div
-                  className={`font-mono font-black text-5xl sm:text-7xl tracking-tight transition-colors duration-300 my-2 ${
-                    remainingSeconds <= 600 && remainingSeconds > 0
-                      ? 'text-amber-400 drop-shadow-[0_0_20px_rgba(251,191,36,0.5)] animate-pulse'
+                  className={`font-mono font-black text-4xl sm:text-5xl tracking-tight transition-colors duration-300 my-1.5 ${
+                    remainingSeconds <= 300 && remainingSeconds > 0
+                      ? 'text-[#F5A524] animate-pulse'
                       : remainingSeconds === 0
-                      ? 'text-rose-500 drop-shadow-[0_0_20px_rgba(244,63,94,0.5)]'
-                      : 'text-[#00E5FF] drop-shadow-[0_0_25px_rgba(0,229,255,0.4)]'
+                      ? 'text-[#EF4444]'
+                      : 'text-[#F5A524]'
                   }`}
                 >
                   {formatTime(remainingSeconds)}
                 </div>
 
                 {/* Alert Status Pill */}
-                <div className="mt-2">
+                <div className="mt-1">
                   {alertSent ? (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#00F59B]/20 border border-[#00F59B]/40 text-[#00F59B] text-xs font-mono font-bold">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Twilio 10-Min SMS Triggered!
+                    <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#22C55E]/15 border border-[#22C55E]/30 text-[#22C55E] text-[10px] font-mono font-bold">
+                      <CheckCircle2 className="w-3 h-3" />
+                      Twilio 5-Min SMS Dispatched!
                     </div>
-                  ) : remainingSeconds <= 600 && remainingSeconds > 0 ? (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-mono font-bold">
-                      <AlertTriangle className="w-3.5 h-3.5 animate-bounce" />
-                      10-Minute Alert Window Active
+                  ) : remainingSeconds <= 300 && remainingSeconds > 0 ? (
+                    <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F5A524]/15 border border-[#F5A524]/30 text-[#F5A524] text-[10px] font-mono font-bold">
+                      <AlertTriangle className="w-3 h-3 animate-bounce" />
+                      5-Minute Alert Window Active
                     </div>
                   ) : (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-slate-400 text-xs font-mono">
-                      <Clock className="w-3.5 h-3.5 text-[#00E5FF]" />
-                      Alert triggers when timer reaches 10:00
+                    <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#1E293B] border border-[#334155] text-[#94A3B8] text-[10px] font-mono">
+                      <Clock className="w-3 h-3 text-[#F5A524]" />
+                      SMS triggers at 05:00
                     </div>
                   )}
                 </div>
 
-                {/* Cyber Progress Bar */}
-                <div className="w-full max-w-md mt-6">
-                  <div className="flex justify-between text-[11px] font-mono text-slate-400 mb-1.5">
-                    <span>Elapsed: {Math.round(progressPercent)}%</span>
-                    <span>10m SMS Milestone</span>
-                  </div>
-                  <div className="relative w-full h-3 bg-[#070D18] rounded-full overflow-hidden border border-white/10 p-0.5">
+                {/* Progress Bar */}
+                <div className="w-full mt-3">
+                  <div className="relative w-full h-2 bg-[#1E293B] rounded-full overflow-hidden border border-[#334155]">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
-                        remainingSeconds <= 600
-                          ? 'bg-gradient-to-r from-amber-500 to-rose-500'
-                          : 'bg-gradient-to-r from-[#00E5FF] to-[#00F59B]'
+                        remainingSeconds <= 300
+                          ? 'bg-[#EF4444]'
+                          : 'bg-[#F5A524]'
                       }`}
                       style={{ width: `${progressPercent}%` }}
-                    />
-                    {/* 10m marker flag */}
-                    <div
-                      className="absolute top-0 bottom-0 w-0.5 bg-amber-400/80 shadow-[0_0_8px_#f59e0b]"
-                      style={{
-                        left: `${Math.max(
-                          0,
-                          Math.min(100, ((totalSeconds - 600) / totalSeconds) * 100)
-                        )}%`,
-                      }}
-                      title="10-minute trigger point"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Preset Duration Chips */}
-              <div className="space-y-2 mb-6">
-                <label className="text-xs font-bold text-slate-300">Set Timer Duration:</label>
-                <div className="grid grid-cols-5 gap-2">
+              <div className="space-y-1.5 mb-3">
+                <label className="text-[11px] font-semibold text-[#94A3B8]">Set Duration:</label>
+                <div className="grid grid-cols-5 gap-1.5">
                   {[
-                    { label: '11m (Demo)', val: 11 },
-                    { label: '15 Mins', val: 15 },
-                    { label: '30 Mins', val: 30 },
-                    { label: '45 Mins', val: 45 },
-                    { label: '60 Mins', val: 60 },
+                    { label: '6m', val: 6 },
+                    { label: '15m', val: 15 },
+                    { label: '30m', val: 30 },
+                    { label: '45m', val: 45 },
+                    { label: '60m', val: 60 },
                   ].map((preset) => (
                     <button
                       key={preset.val}
@@ -507,10 +423,10 @@ export const TwilioAlertHub: React.FC = () => {
                         setTimerMinutes(preset.val);
                         handleResetTimer(preset.val);
                       }}
-                      className={`py-2 rounded-xl text-xs font-mono font-bold transition-all border ${
+                      className={`py-1.5 rounded-[8px] text-[11px] font-mono font-semibold transition-all border ${
                         timerMinutes === preset.val
-                          ? 'bg-[#00E5FF]/20 border-[#00E5FF] text-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.3)]'
-                          : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10 hover:text-white'
+                          ? 'bg-[#F5A524] text-[#1A1203] border-[#F5A524]'
+                          : 'bg-[#0F172A] border-[#334155] text-[#94A3B8] hover:text-[#F1F5F9]'
                       } ${isTimerRunning ? 'opacity-50 cursor-not-allowed' : ''}`}
                     >
                       {preset.label}
@@ -521,223 +437,189 @@ export const TwilioAlertHub: React.FC = () => {
             </div>
 
             {/* Timer Action Buttons */}
-            <div className="flex flex-wrap gap-3 pt-4 border-t border-white/10">
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#334155]">
               {!isTimerRunning ? (
                 <button
                   type="button"
                   onClick={handleStartTimer}
-                  className="flex-1 py-3 px-6 rounded-2xl font-display font-bold text-sm bg-gradient-to-r from-[#00E5FF] via-[#00B4D8] to-[#1D4E8F] text-white shadow-[0_0_20px_rgba(0,229,255,0.4)] hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                  className="py-2.5 px-3 rounded-[10px] font-semibold text-xs bg-[#F5A524] text-[#1A1203] hover:bg-[#D97706] transition-all flex items-center justify-center gap-1.5 shadow-sm"
                 >
-                  <Play className="w-4 h-4 fill-white" />
-                  <span>{remainingSeconds < totalSeconds ? 'Resume Timer' : 'Start 10-Min Alert Timer'}</span>
+                  <Play className="w-3.5 h-3.5 fill-[#1A1203]" />
+                  <span>{remainingSeconds < totalSeconds ? 'Resume' : 'Start Timer'}</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={handlePauseTimer}
-                  className="flex-1 py-3 px-6 rounded-2xl font-display font-bold text-sm bg-amber-500/20 border border-amber-500/40 text-amber-300 hover:bg-amber-500/30 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+                  className="py-2.5 px-3 rounded-[10px] font-semibold text-xs bg-amber-500/20 border border-amber-500/40 text-[#F5A524] transition-all flex items-center justify-center gap-1.5"
                 >
-                  <Pause className="w-4 h-4" />
+                  <Pause className="w-3.5 h-3.5" />
                   <span>Pause Timer</span>
                 </button>
               )}
 
               <button
                 type="button"
-                onClick={() => handleResetTimer()}
-                className="py-3 px-4 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 transition-all flex items-center justify-center gap-1.5"
-                title="Reset Timer"
+                onClick={handleSimulate5MinTriggerNow}
+                disabled={alertSending}
+                className="py-2.5 px-3 rounded-[10px] bg-[#22C55E]/15 border border-[#22C55E]/30 text-[#22C55E] hover:bg-[#22C55E]/25 transition-all flex items-center justify-center gap-1 text-xs font-semibold"
+                title="Immediately test the 5-min SMS dispatch"
               >
-                <RotateCcw className="w-4 h-4" />
-                <span className="text-xs font-bold">Reset</span>
+                <Zap className="w-3.5 h-3.5" />
+                <span>{alertSending ? 'Sending...' : 'Test 5m Alert'}</span>
               </button>
 
               <button
                 type="button"
-                onClick={handleSimulate5MinTriggerNow}
-                disabled={alertSending}
-                className="py-3 px-4 rounded-2xl bg-gradient-to-r from-[#00F59B]/20 to-[#00E5FF]/20 hover:from-[#00F59B]/30 hover:to-[#00E5FF]/30 text-[#00F59B] border border-[#00F59B]/40 transition-all flex items-center justify-center gap-1.5 text-xs font-bold"
-                title="Immediately triggers the 5-min SMS dispatch to verify Twilio sending"
+                onClick={() => handleResetTimer()}
+                className="col-span-2 py-2 px-3 rounded-[10px] bg-[#0F172A] hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#F1F5F9] border border-[#334155] transition-all flex items-center justify-center gap-1 text-xs"
               >
-                <Zap className="w-4 h-4" />
-                <span>{alertSending ? 'Sending...' : 'Test 5m Alert Now'}</span>
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Timer</span>
               </button>
             </div>
           </div>
 
-          {/* Right Column: Timer Configuration & SMS Preview */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="rounded-3xl bg-[#0B132B]/85 border border-white/10 p-6 shadow-xl space-y-4">
-              <div className="flex items-center gap-2">
-                <MessageSquare className="w-5 h-5 text-[#00E5FF]" />
-                <h3 className="text-base font-display font-bold text-white">
-                  5-Min Alert Configuration
-                </h3>
-              </div>
+          {/* Timer Configuration & SMS Preview */}
+          <div className="rounded-[16px] bg-[#1E293B] border border-[#334155] p-3.5 shadow-sm space-y-3">
+            <div className="flex items-center gap-1.5">
+              <MessageSquare className="w-4 h-4 text-[#F5A524]" />
+              <h3 className="text-xs font-semibold text-[#F1F5F9]">
+                5-Min Alert Configuration
+              </h3>
+            </div>
 
-              {/* Recipient Phone Input */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300 flex items-center justify-between">
-                  <span>Recipient Phone Number:</span>
-                  <span className="text-[10px] font-mono text-slate-400">E.164 (+91 / +1)</span>
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Phone className="w-4 h-4" />
-                  </div>
-                  <input
-                    type="tel"
-                    value={timerPhone}
-                    onChange={(e) => setTimerPhone(e.target.value)}
-                    placeholder="+918765432100"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#070D18] border border-white/10 text-white font-mono text-sm placeholder-slate-500 focus:outline-none focus:border-[#00E5FF] focus:ring-1 focus:ring-[#00E5FF] transition-all"
-                  />
-                </div>
-                <p className="text-[11px] text-slate-400">
-                  Note: On Twilio Trial accounts, the destination number must be verified in your Twilio Console.
-                </p>
-              </div>
-
-              {/* Alert Message Template */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">
-                  SMS Message Body (sent at 10:00 remaining):
-                </label>
-                <textarea
-                  rows={4}
-                  value={timerCustomMsg}
-                  onChange={(e) => setTimerCustomMsg(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#070D18] border border-white/10 text-white text-xs leading-relaxed placeholder-slate-500 focus:outline-none focus:border-[#00E5FF] focus:ring-1 focus:ring-[#00E5FF] transition-all resize-none"
+            {/* Recipient Phone Input */}
+            <div className="space-y-1">
+              <label className="text-[11px] font-medium text-[#94A3B8]">
+                Driver Phone (E.164):
+              </label>
+              <div className="relative">
+                <Phone className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#94A3B8]" />
+                <input
+                  type="tel"
+                  value={timerPhone}
+                  onChange={(e) => setTimerPhone(e.target.value)}
+                  placeholder="+919448122910"
+                  className="w-full pl-9 pr-3 py-2 rounded-[10px] bg-[#0F172A] border border-[#334155] text-xs font-mono text-[#F1F5F9] focus:outline-none focus:border-[#F5A524]"
                 />
               </div>
+            </div>
 
-              {/* Twilio Dispatch Result Box */}
-              {timerAlertResult && (
-                <div
-                  className={`p-4 rounded-2xl border text-xs ${
-                    timerAlertResult.success
-                      ? 'bg-[#00F59B]/10 border-[#00F59B]/40 text-[#00F59B]'
-                      : 'bg-rose-500/10 border-rose-500/40 text-rose-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 font-bold mb-1">
-                    {timerAlertResult.success ? (
-                      <>
-                        <CheckCircle2 className="w-4 h-4 text-[#00F59B]" />
-                        <span>Twilio SMS Dispatched Successfully!</span>
-                      </>
-                    ) : (
-                      <>
-                        <XCircle className="w-4 h-4 text-rose-400" />
-                        <span>SMS Dispatch Failed</span>
-                      </>
-                    )}
-                  </div>
-                  {timerAlertResult.sid && (
-                    <div className="font-mono text-[11px] text-slate-300 mt-1 break-all">
-                      SID: <span className="text-[#00E5FF]">{timerAlertResult.sid}</span>
-                    </div>
-                  )}
-                  {timerAlertResult.error && (
-                    <div className="text-[11px] text-rose-200 mt-1">
-                      Error: {timerAlertResult.error}
-                    </div>
+            {/* Alert Message Template */}
+            <div className="space-y-1">
+              <label className="text-[11px] font-medium text-[#94A3B8]">
+                Alert Body (sent 5 mins before expiry):
+              </label>
+              <textarea
+                rows={3}
+                value={timerCustomMsg}
+                onChange={(e) => setTimerCustomMsg(e.target.value)}
+                className="w-full px-3 py-2 rounded-[10px] bg-[#0F172A] border border-[#334155] text-xs text-[#F1F5F9] leading-relaxed focus:outline-none focus:border-[#F5A524] resize-none"
+              />
+            </div>
+
+            {/* Twilio Dispatch Result Box */}
+            {timerAlertResult && (
+              <div
+                className={`p-3 rounded-[10px] border text-xs ${
+                  timerAlertResult.success
+                    ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]'
+                    : 'bg-[#EF4444]/15 border-[#EF4444]/40 text-[#EF4444]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-bold">
+                  {timerAlertResult.success ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E]" />
+                      <span>Twilio SMS Dispatched!</span>
+                    </>
+                  ) : (
+                    <>
+                      <XCircle className="w-3.5 h-3.5 text-[#EF4444]" />
+                      <span>SMS Dispatch Failed</span>
+                    </>
                   )}
                 </div>
-              )}
-            </div>
-
-            {/* Quick How It Works Info Box */}
-            <div className="rounded-3xl bg-[#0B132B]/60 border border-white/10 p-5 space-y-2.5 text-xs text-slate-300">
-              <div className="flex items-center gap-2 text-white font-bold">
-                <Info className="w-4 h-4 text-[#00E5FF]" />
-                <span>How the 10-Minute Alert Workflow Works:</span>
+                {timerAlertResult.sid && (
+                  <div className="font-mono text-[10px] text-[#94A3B8] mt-1 break-all">
+                    SID: {timerAlertResult.sid}
+                  </div>
+                )}
+                {timerAlertResult.error && (
+                  <div className="text-[10px] text-[#EF4444] mt-0.5">
+                    {timerAlertResult.error}
+                  </div>
+                )}
               </div>
-              <ul className="space-y-1.5 list-disc pl-4 text-slate-400 text-[11px]">
-                <li>Driver starts parking or sets a timer (e.g. 30 minutes).</li>
-                <li>The system tracks remaining wall-clock seconds.</li>
-                <li>
-                  When remaining time hits <strong className="text-amber-300">600 seconds (10 mins)</strong>, the background trigger sends a real SMS from your configured Twilio sender.
-                </li>
-                <li>Driver receives immediate SMS on their mobile phone to extend parking.</li>
-              </ul>
-            </div>
+            )}
           </div>
         </div>
       )}
 
       {/* SECTION 2: DIRECT SMS SENDER TAB */}
       {activeTab === 'direct' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 rounded-3xl bg-[#0B132B]/85 border border-white/10 p-6 sm:p-8 shadow-xl">
-            <div className="flex items-center gap-2 mb-4">
-              <Send className="w-5 h-5 text-[#00E5FF]" />
-              <h2 className="text-lg font-display font-bold text-white">
-                Direct SMS Dispatcher
-              </h2>
+        <div className="space-y-4">
+          <div className="rounded-[16px] bg-[#1E293B] border border-[#334155] p-3.5 shadow-sm space-y-3">
+            <div className="flex items-center gap-2">
+              <Send className="w-4 h-4 text-[#F5A524]" />
+              <h3 className="text-[13px] font-semibold text-[#F1F5F9]">
+                Direct Driver SMS Dispatcher
+              </h3>
             </div>
-            <p className="text-xs text-slate-300 mb-6">
-              Send an instant real-time SMS to any phone number using the official Twilio Node SDK and Express backend on port 5000.
-            </p>
 
-            <form onSubmit={handleSendDirectSMS} className="space-y-4">
+            <form onSubmit={handleSendDirectSMS} className="space-y-3">
               {/* Phone Input */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300 flex items-center justify-between">
-                  <span>Recipient Phone Number</span>
-                  <span className="text-[10px] font-mono text-slate-400">Format: +919876543210</span>
+              <div className="space-y-1">
+                <label className="text-[11px] font-medium text-[#94A3B8]">
+                  Recipient Phone (+91...)
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Phone className="w-4 h-4" />
-                  </div>
+                  <Phone className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#94A3B8]" />
                   <input
                     type="tel"
                     required
                     value={directPhone}
                     onChange={(e) => setDirectPhone(e.target.value)}
-                    placeholder="+919876543210"
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#070D18] border border-white/10 text-white font-mono text-sm placeholder-slate-500 focus:outline-none focus:border-[#00E5FF] focus:ring-1 focus:ring-[#00E5FF] transition-all"
+                    placeholder="+919448122910"
+                    className="w-full pl-9 pr-3 py-2 rounded-[10px] bg-[#0F172A] border border-[#334155] text-xs font-mono text-[#F1F5F9] focus:outline-none focus:border-[#F5A524]"
                   />
                 </div>
               </div>
 
               {/* Message Templates */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">Quick Templates:</label>
-                <div className="flex flex-wrap gap-1.5">
+              <div className="space-y-1">
+                <label className="text-[11px] font-medium text-[#94A3B8]">Quick Templates:</label>
+                <div className="flex flex-col gap-1">
                   {[
-                    'SIT SmartPark: Parking confirmed at Slot P-102. Gate Entry QR active.',
-                    '⚠️ 10-MIN ALERT: Your parking slot expires in 10 mins! Tap to extend.',
+                    'SIT SmartPark: Parking confirmed at Slot 02. Gate Entry QR active.',
+                    '⚠️ 5-MIN ALERT: Your parking slot expires in 5 mins! Extend in app.',
                     'SIT Mangaluru: Payment receipt of ₹50 received. Thank you!',
                   ].map((tpl, i) => (
                     <button
                       key={i}
                       type="button"
                       onClick={() => setDirectMessage(tpl)}
-                      className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] text-slate-300 hover:text-white border border-white/5 transition-all text-left"
+                      className="px-2.5 py-1.5 rounded-[8px] bg-[#0F172A] hover:bg-[#1E293B] text-[11px] text-[#94A3B8] hover:text-[#F1F5F9] border border-[#334155] text-left truncate transition-colors"
                     >
-                      {tpl.slice(0, 32)}...
+                      {tpl}
                     </button>
                   ))}
                 </div>
               </div>
 
               {/* Message Textarea */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between items-center text-xs font-semibold text-slate-300">
-                  <span>SMS Message Content</span>
-                  <span className="text-[10px] font-mono text-slate-400">
-                    {directMessage.length} characters ({Math.ceil(directMessage.length / 160)} segment)
-                  </span>
-                </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-medium text-[#94A3B8]">
+                  SMS Message Body:
+                </label>
                 <textarea
                   required
-                  rows={4}
+                  rows={3}
                   value={directMessage}
                   onChange={(e) => setDirectMessage(e.target.value)}
                   placeholder="Type your SMS message here..."
-                  className="w-full px-3.5 py-3 rounded-xl bg-[#070D18] border border-white/10 text-white text-sm leading-relaxed placeholder-slate-500 focus:outline-none focus:border-[#00E5FF] focus:ring-1 focus:ring-[#00E5FF] transition-all resize-none"
+                  className="w-full px-3 py-2 rounded-[10px] bg-[#0F172A] border border-[#334155] text-xs text-[#F1F5F9] leading-relaxed focus:outline-none focus:border-[#F5A524] resize-none"
                 />
               </div>
 
@@ -745,17 +627,17 @@ export const TwilioAlertHub: React.FC = () => {
               <button
                 type="submit"
                 disabled={directSending}
-                className="w-full py-3.5 px-6 rounded-2xl font-display font-bold text-sm bg-gradient-to-r from-[#00E5FF] via-[#00B4D8] to-[#1D4E8F] text-white shadow-[0_0_20px_rgba(0,229,255,0.4)] hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-[10px] font-semibold text-xs bg-[#F5A524] hover:bg-[#D97706] text-[#1A1203] transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
               >
                 {directSending ? (
                   <>
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Dispatching via Twilio Gateway...</span>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Dispatching SMS...</span>
                   </>
                 ) : (
                   <>
-                    <Send className="w-4 h-4" />
-                    <span>Send Twilio SMS Now</span>
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Send SMS via Twilio</span>
                   </>
                 )}
               </button>
@@ -764,138 +646,84 @@ export const TwilioAlertHub: React.FC = () => {
             {/* Direct Send Result Card */}
             {directResult && (
               <div
-                className={`mt-5 p-4 rounded-2xl border text-xs ${
+                className={`p-3 rounded-[10px] border text-xs ${
                   directResult.success
-                    ? 'bg-[#00F59B]/10 border-[#00F59B]/40 text-[#00F59B]'
-                    : 'bg-rose-500/10 border-rose-500/40 text-rose-300'
+                    ? 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]'
+                    : 'bg-[#EF4444]/15 border-[#EF4444]/40 text-[#EF4444]'
                 }`}
               >
-                <div className="flex items-center gap-2 font-bold mb-1">
+                <div className="flex items-center gap-1.5 font-bold">
                   {directResult.success ? (
                     <>
-                      <CheckCircle2 className="w-4 h-4 text-[#00F59B]" />
-                      <span>SMS Sent Successfully to {directResult.to || directPhone}!</span>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E]" />
+                      <span>SMS Sent Successfully!</span>
                     </>
                   ) : (
                     <>
-                      <XCircle className="w-4 h-4 text-rose-400" />
+                      <XCircle className="w-3.5 h-3.5 text-[#EF4444]" />
                       <span>Failed to send SMS</span>
                     </>
                   )}
                 </div>
                 {directResult.sid && (
-                  <div className="font-mono text-[11px] text-slate-300 mt-1 break-all">
-                    Message SID: <span className="text-[#00E5FF] font-bold">{directResult.sid}</span>
+                  <div className="font-mono text-[10px] text-[#94A3B8] mt-1 break-all">
+                    SID: {directResult.sid}
                   </div>
                 )}
                 {directResult.error && (
-                  <div className="text-[11px] text-rose-200 mt-1">
-                    Error Details: {directResult.error}
+                  <div className="text-[10px] text-[#EF4444] mt-0.5">
+                    {directResult.error}
                   </div>
                 )}
               </div>
             )}
           </div>
-
-          {/* Right Column: Twilio Credentials & Trial Account Guidelines */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="rounded-3xl bg-[#0B132B]/85 border border-white/10 p-6 shadow-xl space-y-4">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-[#00F59B]" />
-                <h3 className="text-base font-display font-bold text-white">
-                  Twilio Node SDK Credentials
-                </h3>
-              </div>
-
-              <div className="space-y-2.5 text-xs">
-                <div className="p-3 rounded-xl bg-[#070D18] border border-white/10 font-mono">
-                  <div className="text-[10px] text-slate-400 uppercase tracking-wider">Account SID</div>
-                  <div className="text-[#00E5FF] font-bold truncate">
-                    {twilioConfigured ? 'AC••••••••••••••••••••••••••••••••' : 'Configured in .env'}
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-[#070D18] border border-white/10 font-mono">
-                  <div className="text-[10px] text-slate-400 uppercase tracking-wider">Twilio Phone Number</div>
-                  <div className="text-[#00F59B] font-bold">{senderPhone || 'Configured in .env'}</div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-[#070D18] border border-white/10 font-mono">
-                  <div className="text-[10px] text-slate-400 uppercase tracking-wider">Endpoint Route</div>
-                  <div className="text-amber-300 font-bold">POST /api/send-sms</div>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-amber-400/10 border border-amber-400/30 text-amber-200 text-xs space-y-1.5">
-                <div className="flex items-center gap-1.5 font-bold text-amber-300">
-                  <AlertTriangle className="w-4 h-4" />
-                  <span>Twilio Trial Account Notice:</span>
-                </div>
-                <p className="text-[11px] leading-relaxed text-amber-200/90">
-                  When using a Twilio Trial account, you can only send SMS messages to phone numbers that are <strong>Verified Caller IDs</strong> in your Twilio Console (Phone Numbers &gt; Verified Caller IDs).
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
       )}
 
       {/* SMS Transmission Audit History Log */}
-      <div className="rounded-3xl bg-[#0B132B]/85 border border-white/10 p-6 shadow-xl">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <Clock className="w-5 h-5 text-[#00E5FF]" />
-            <h3 className="text-base font-display font-bold text-white">
-              Twilio SMS Dispatch Activity Log
+      <div className="rounded-[16px] bg-[#1E293B] border border-[#334155] p-3.5 shadow-sm space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <Clock className="w-4 h-4 text-[#F5A524]" />
+            <h3 className="text-xs font-semibold text-[#F1F5F9]">
+              Twilio SMS Dispatch Log
             </h3>
           </div>
-          <span className="text-xs font-mono text-slate-400">
-            {smsLogs.length} transmissions logged
+          <span className="text-[10px] font-mono text-[#94A3B8]">
+            {smsLogs.length} logs
           </span>
         </div>
 
         {smsLogs.length === 0 ? (
-          <div className="text-center py-8 text-xs text-slate-500">
-            No SMS messages sent during this session yet. Test by sending a direct SMS or setting the 10-minute timer!
+          <div className="text-center py-4 text-xs text-[#94A3B8]">
+            No SMS messages sent during this session yet.
           </div>
         ) : (
-          <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+          <div className="space-y-1.5 max-h-40 overflow-y-auto no-scrollbar">
             {smsLogs.map((log) => (
               <div
                 key={log.id}
-                className="p-3 rounded-2xl bg-[#070D18] border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs"
+                className="p-2 rounded-[10px] bg-[#0F172A] border border-[#334155] flex items-center justify-between text-xs"
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2 min-w-0">
                   {log.success ? (
-                    <CheckCircle2 className="w-4 h-4 text-[#00F59B] shrink-0" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E] shrink-0" />
                   ) : (
-                    <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                    <XCircle className="w-3.5 h-3.5 text-[#EF4444] shrink-0" />
                   )}
-                  <div>
-                    <div className="font-semibold text-white flex items-center gap-2">
-                      <span>To: {log.to}</span>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/5 text-slate-300">
-                        {log.type === 'timer-5m' || log.type === 'booking-5m' ? '5-Min Alert' : 'Direct SMS'}
-                      </span>
+                  <div className="min-w-0">
+                    <div className="font-medium text-[#F1F5F9] text-[11px] truncate">
+                      To: {log.to}
                     </div>
-                    <div className="text-slate-400 text-[11px] truncate max-w-md">
+                    <div className="text-[#94A3B8] text-[10px] truncate max-w-[180px]">
                       "{log.message}"
                     </div>
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <div className="font-mono text-[10px] text-slate-400">{log.timestamp}</div>
-                  {log.sid && (
-                    <div className="font-mono text-[10px] text-[#00E5FF] truncate max-w-[140px]">
-                      SID: {log.sid.slice(0, 10)}...
-                    </div>
-                  )}
-                  {log.error && (
-                    <div className="text-[10px] text-rose-400 truncate max-w-[180px]">
-                      {log.error}
-                    </div>
-                  )}
+                <div className="text-right shrink-0">
+                  <span className="font-mono text-[9px] text-[#94A3B8]">{log.timestamp}</span>
                 </div>
               </div>
             ))}

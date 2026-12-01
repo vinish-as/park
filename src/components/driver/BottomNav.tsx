@@ -1,8 +1,8 @@
 import React from 'react';
-import { Search, Clock, History, User, Wallet, Sparkles } from 'lucide-react';
+import { MapPin, CalendarCheck, Wallet, History, User } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 
-export type DriverTab = 'explore' | 'active' | 'history' | 'profile';
+export type DriverTab = 'explore' | 'active' | 'wallet' | 'history' | 'profile';
 
 interface BottomNavProps {
   activeTab: DriverTab;
@@ -10,82 +10,62 @@ interface BottomNavProps {
 }
 
 export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) => {
-  const { activeBooking, t } = useParking();
+  const { activeBooking } = useParking();
+
+  const tabs: Array<{
+    id: DriverTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+    badge?: boolean;
+  }> = [
+    { id: 'explore', label: 'Map', icon: MapPin },
+    { id: 'active', label: 'Bookings', icon: CalendarCheck, badge: Boolean(activeBooking) },
+    { id: 'wallet', label: 'Wallet', icon: Wallet },
+    { id: 'history', label: 'History', icon: History },
+    { id: 'profile', label: 'Profile', icon: User },
+  ];
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#142036]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 py-2 px-3 shadow-lg">
-      <div className="max-w-md mx-auto flex items-center justify-around">
-        {/* Tab 1: Explore Map */}
-        <button
-          onClick={() => onSelectTab('explore')}
-          className={`flex flex-col items-center gap-1 transition-colors relative py-1 px-3 rounded-xl ${
-            activeTab === 'explore'
-              ? 'text-[#1D4E8F] dark:text-[#2E9CCA] font-bold'
-              : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium'
-          }`}
-        >
-          <Search className="w-5 h-5" />
-          <span className="text-[10px]">{t.explore}</span>
-          {activeTab === 'explore' && (
-            <span className="absolute -bottom-1 w-5 h-1 rounded-full bg-[#2E9CCA]" />
-          )}
-        </button>
+    <nav
+      role="navigation"
+      aria-label="Bottom Navigation"
+      className="w-full bg-white dark:bg-[#1E293B] border-t border-[#DDE5EC] dark:border-[#334155] shadow-sm select-none flex-shrink-0 z-30"
+    >
+      <div className="max-w-md mx-auto flex items-center justify-between px-2 py-1">
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          const Icon = tab.icon;
 
-        {/* Tab 2: Active Parking (Pulsing badge if active) */}
-        <button
-          onClick={() => onSelectTab('active')}
-          className={`flex flex-col items-center gap-1 transition-colors relative py-1 px-3 rounded-xl ${
-            activeTab === 'active'
-              ? 'text-[#1D4E8F] dark:text-[#2E9CCA] font-bold'
-              : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium'
-          }`}
-        >
-          <div className="relative">
-            <Clock className="w-5 h-5" />
-            {activeBooking && (
-              <span className="absolute -top-1 -right-1.5 w-2.5 h-2.5 rounded-full bg-[#2FAE7B] border-2 border-white dark:border-[#142036] animate-ping" />
-            )}
-            {activeBooking && (
-              <span className="absolute -top-1 -right-1.5 w-2.5 h-2.5 rounded-full bg-[#2FAE7B] border-2 border-white dark:border-[#142036]" />
-            )}
-          </div>
-          <span className="text-[10px]">{t.activeSession}</span>
-          {activeTab === 'active' && (
-            <span className="absolute -bottom-1 w-5 h-1 rounded-full bg-[#2E9CCA]" />
-          )}
-        </button>
-
-        {/* Tab 3: History & Receipts */}
-        <button
-          onClick={() => onSelectTab('history')}
-          className={`flex flex-col items-center gap-1 transition-colors relative py-1 px-3 rounded-xl ${
-            activeTab === 'history'
-              ? 'text-[#1D4E8F] dark:text-[#2E9CCA] font-bold'
-              : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium'
-          }`}
-        >
-          <History className="w-5 h-5" />
-          <span className="text-[10px]">History</span>
-          {activeTab === 'history' && (
-            <span className="absolute -bottom-1 w-5 h-1 rounded-full bg-[#2E9CCA]" />
-          )}
-        </button>
-
-        {/* Tab 4: Profile & Garage */}
-        <button
-          onClick={() => onSelectTab('profile')}
-          className={`flex flex-col items-center gap-1 transition-colors relative py-1 px-3 rounded-xl ${
-            activeTab === 'profile'
-              ? 'text-[#1D4E8F] dark:text-[#2E9CCA] font-bold'
-              : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-medium'
-          }`}
-        >
-          <User className="w-5 h-5" />
-          <span className="text-[10px]">Profile</span>
-          {activeTab === 'profile' && (
-            <span className="absolute -bottom-1 w-5 h-1 rounded-full bg-[#2E9CCA]" />
-          )}
-        </button>
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onSelectTab(tab.id)}
+              aria-selected={isActive}
+              className={`flex-1 min-h-[48px] py-1 px-1 flex flex-col items-center justify-center gap-1 transition-colors relative rounded-[12px] ${
+                isActive
+                  ? 'text-[#0E9F8E] dark:text-[#14B8A6] font-medium'
+                  : 'text-[#5B6B7C] dark:text-[#94A3B8] hover:text-[#0B1F3A] dark:hover:text-[#F1F5F9]'
+              }`}
+            >
+              <div className="relative flex items-center justify-center">
+                <Icon className="w-6 h-6" strokeWidth={isActive ? 2 : 1.75} />
+                {tab.badge && (
+                  <span
+                    className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-[#0E9F8E] dark:bg-[#14B8A6] ring-2 ring-white dark:ring-[#1E293B]"
+                    title="Active booking in progress"
+                  />
+                )}
+              </div>
+              <span className="text-[12px] leading-none tracking-tight">
+                {tab.label}
+              </span>
+              {isActive && (
+                <span className="absolute bottom-0 w-8 h-[2.5px] rounded-full bg-[#0E9F8E] dark:bg-[#14B8A6]" />
+              )}
+            </button>
+          );
+        })}
       </div>
     </nav>
   );

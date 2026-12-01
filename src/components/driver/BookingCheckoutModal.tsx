@@ -155,17 +155,17 @@ export const BookingCheckoutModal: React.FC<BookingCheckoutModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4 animate-fade-in">
-      <div className="relative w-full max-w-lg bg-white dark:bg-[#142036] rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[94vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 animate-fade-in font-sans">
+      <div className="relative w-full max-w-lg bg-white dark:bg-[#1E293B] rounded-t-[20px] sm:rounded-[20px] shadow-sm border border-[#DDE5EC] dark:border-[#334155] max-h-[94vh] flex flex-col overflow-hidden text-[#0B1F3A] dark:text-[#F1F5F9]">
         {/* Modal Header */}
-        <div className="p-4 bg-[#12213A] text-white flex items-center justify-between">
+        <div className="p-4 bg-[#F5F8FA] dark:bg-[#0F172A] border-b border-[#DDE5EC] dark:border-[#334155] flex items-center justify-between">
           <div>
-            <h3 className="font-display font-bold text-base">Reserve Your Smart Slot</h3>
-            <p className="text-xs text-slate-300">{location.name}</p>
+            <h3 className="text-[18px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9]">Reserve Parking Slot</h3>
+            <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8]">{location.name}</p>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+            className="w-8 h-8 rounded-full bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155] text-[#5B6B7C] dark:text-[#94A3B8] hover:text-[#0B1F3A] dark:hover:text-[#F1F5F9] flex items-center justify-center transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -176,8 +176,8 @@ export const BookingCheckoutModal: React.FC<BookingCheckoutModalProps> = ({
           {/* Step 1: Visual Slot Selector */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <span className="w-5 h-5 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-[10px] font-bold flex items-center justify-center shadow-sm">
+              <label className="text-[14px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9] flex items-center gap-1.5">
+                <span className="w-5 h-5 rounded-full bg-[#0E9F8E] text-white text-[10px] font-medium flex items-center justify-center">
                   1
                 </span>
                 <span>{t.selectSlot}</span>
@@ -190,7 +190,7 @@ export const BookingCheckoutModal: React.FC<BookingCheckoutModalProps> = ({
                   setSelectedFloorId(e.target.value);
                   setSelectedSlotId('');
                 }}
-                className="text-xs font-semibold px-2 py-1 rounded-xl bg-slate-100 dark:bg-[#1A2840] text-slate-800 dark:text-white border-0 focus:ring-1 focus:ring-[#00E5FF]"
+                className="text-[12px] font-medium px-2 py-1 rounded-[8px] bg-[#F5F8FA] dark:bg-[#0F172A] text-[#0B1F3A] dark:text-[#F1F5F9] border border-[#DDE5EC] dark:border-[#334155] focus:outline-none"
               >
                 {location.floors.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -200,16 +200,7 @@ export const BookingCheckoutModal: React.FC<BookingCheckoutModalProps> = ({
               </select>
             </div>
 
-            {/* First 4 Priority Slots Banner */}
-            <div className="mb-2 p-2 rounded-xl bg-gradient-to-r from-cyan-500/15 via-blue-500/10 to-transparent border border-cyan-500/30 flex items-center justify-between text-[11px]">
-              <span className="text-cyan-700 dark:text-[#00E5FF] font-bold flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{t.firstFourSlots}</span>
-              </span>
-              <span className="text-[10px] text-slate-400 font-mono">ANPR Fast-Track</span>
-            </div>
-
-            <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 p-3 bg-slate-50 dark:bg-[#101A2C] rounded-2xl border border-slate-200 dark:border-slate-800">
+            <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 p-3 bg-[#F5F8FA] dark:bg-[#0F172A] rounded-[16px] border border-[#DDE5EC] dark:border-[#334155]">
               {currentFloor?.slots.map((slot, sIdx) => {
                 const isAvail = slot.status === 'available';
                 const isSelected = activeSlot?.id === slot.id;
@@ -221,64 +212,57 @@ export const BookingCheckoutModal: React.FC<BookingCheckoutModalProps> = ({
                     type="button"
                     disabled={!isAvail}
                     onClick={() => setSelectedSlotId(slot.id)}
-                    className={`relative p-2 rounded-xl border text-center transition-all ${
+                    className={`relative p-2 rounded-[12px] border text-center transition-colors ${
                       isSelected
-                        ? 'border-[#00E5FF] bg-cyan-500/20 ring-2 ring-[#00E5FF] text-cyan-800 dark:text-[#00E5FF] font-bold shadow-md'
+                        ? 'border-[#0E9F8E] dark:border-[#14B8A6] bg-[#0E9F8E]/15 text-[#0E9F8E] dark:text-[#14B8A6] font-medium ring-1 ring-[#0E9F8E]'
                         : isAvail
-                        ? isFirst4
-                          ? 'border-cyan-300 dark:border-cyan-500/40 bg-white dark:bg-[#14233D] text-slate-800 dark:text-white hover:border-[#00E5FF]'
-                          : 'border-emerald-200 dark:border-slate-700 bg-white dark:bg-[#162235] text-emerald-800 dark:text-emerald-300 hover:border-emerald-400'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/50 text-slate-400 opacity-40 cursor-not-allowed'
+                        ? 'border-[#DDE5EC] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[#0B1F3A] dark:text-[#F1F5F9] hover:border-[#0E9F8E]'
+                        : 'border-[#DDE5EC] dark:border-[#334155] bg-[#F5F8FA] dark:bg-[#0F172A] text-[#5B6B7C] dark:text-[#94A3B8] opacity-40 cursor-not-allowed'
                     }`}
                   >
                     {isFirst4 && isAvail && (
-                      <span className="absolute -top-1.5 -left-1 px-1 py-0.2 rounded-full bg-amber-500 text-black text-[8px] font-extrabold shadow">
+                      <span className="absolute -top-1.5 -left-1 px-1 py-0.2 rounded-full bg-[#F5A524] text-white text-[8px] font-medium">
                         VIP
                       </span>
                     )}
-                    <div className="font-mono text-xs font-bold">{slot.number}</div>
-                    <div className="text-[9px] uppercase tracking-tight mt-0.5">
+                    <div className="font-mono text-[12px] font-medium">{slot.number}</div>
+                    <div className="text-[10px] text-[#5B6B7C] dark:text-[#94A3B8] uppercase mt-0.5">
                       {slot.isEV ? '⚡ EV' : slot.type}
                     </div>
-                    {isSelected && (
-                      <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-[#00E5FF] text-black flex items-center justify-center text-[9px] font-bold">
-                        ✓
-                      </span>
-                    )}
                   </button>
                 );
               })}
             </div>
             {activeSlot && (
-              <div className="mt-1.5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                <span>Selected: <strong className="text-slate-900 dark:text-white">{activeSlot.number}</strong> ({currentFloor.name})</span>
-                <span>Base: ₹{activeSlot.pricePerHour}/hr</span>
+              <div className="mt-1.5 flex items-center justify-between text-[12px] text-[#5B6B7C] dark:text-[#94A3B8]">
+                <span>Selected: <strong className="text-[#0B1F3A] dark:text-[#F1F5F9]">{activeSlot.number}</strong></span>
+                <span>Rate: ₹{activeSlot.pricePerHour}/hr</span>
               </div>
             )}
           </div>
 
-          {/* Step 2: Flexible Duration Selector (Type Minutes or Hours) */}
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#101A2C] border border-slate-200 dark:border-slate-800 space-y-3">
+          {/* Step 2: Duration Selector */}
+          <div className="p-3.5 rounded-[16px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155] space-y-3">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <span className="w-5 h-5 rounded-full bg-[#12213A] dark:bg-[#2E9CCA] text-white text-[10px] flex items-center justify-center font-bold">
+              <label className="text-[14px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9] flex items-center gap-1.5">
+                <span className="w-5 h-5 rounded-full bg-[#0E9F8E] text-white text-[10px] flex items-center justify-center font-medium">
                   2
                 </span>
                 <span>Parking Duration</span>
               </label>
 
-              {/* Mode Switcher: Minutes vs Hours */}
-              <div className="flex items-center p-0.5 rounded-xl bg-slate-200 dark:bg-[#142036] border border-slate-300 dark:border-slate-700">
+              {/* Mode Switcher */}
+              <div className="flex items-center p-0.5 rounded-[10px] bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155]">
                 <button
                   type="button"
                   onClick={() => {
                     setDurationUnit('mins');
                     setDurationInput('60');
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                  className={`px-2.5 py-1 rounded-[8px] text-[11px] font-medium transition-colors ${
                     durationUnit === 'mins'
-                      ? 'bg-[#2E9CCA] text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      ? 'bg-[#0E9F8E] text-white'
+                      : 'text-[#5B6B7C] dark:text-[#94A3B8]'
                   }`}
                 >
                   Minutes
@@ -289,10 +273,10 @@ export const BookingCheckoutModal: React.FC<BookingCheckoutModalProps> = ({
                     setDurationUnit('hours');
                     setDurationInput('2');
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                  className={`px-2.5 py-1 rounded-[8px] text-[11px] font-medium transition-colors ${
                     durationUnit === 'hours'
-                      ? 'bg-[#2E9CCA] text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                      ? 'bg-[#0E9F8E] text-white'
+                      : 'text-[#5B6B7C] dark:text-[#94A3B8]'
                   }`}
                 >
                   Hours
@@ -300,44 +284,41 @@ export const BookingCheckoutModal: React.FC<BookingCheckoutModalProps> = ({
               </div>
             </div>
 
-            {/* Duration Input Field with Stepper Buttons */}
-            <div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleStepChange(-1)}
-                  className="w-10 h-10 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#1E2D48] dark:hover:bg-[#25395c] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-bold text-base active:scale-95 transition-all shadow-sm"
-                >
-                  <Minus className="w-4 h-4" />
-                </button>
+            {/* Stepper */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleStepChange(-1)}
+                className="w-10 h-10 rounded-[12px] bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155] text-[#0B1F3A] dark:text-[#F1F5F9] flex items-center justify-center font-medium hover:border-[#0E9F8E] transition-colors"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
 
-                <div className="relative flex-1">
-                  <input
-                    type="number"
-                    min={durationUnit === 'mins' ? '5' : '0.25'}
-                    max={durationUnit === 'mins' ? '1440' : '24'}
-                    step={durationUnit === 'mins' ? '5' : '0.5'}
-                    value={durationInput}
-                    onChange={(e) => setDurationInput(e.target.value)}
-                    className="w-full py-2 px-3 text-center rounded-xl bg-white dark:bg-[#142036] border border-slate-200 dark:border-slate-700 font-bold text-sm text-[#12213A] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2E9CCA]"
-                    placeholder={durationUnit === 'mins' ? 'Enter minutes' : 'Enter hours'}
-                  />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                    {durationUnit === 'mins' ? 'mins' : 'hrs'}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleStepChange(1)}
-                  className="w-10 h-10 rounded-xl bg-white hover:bg-slate-100 dark:bg-[#1E2D48] dark:hover:bg-[#25395c] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-bold text-base active:scale-95 transition-all shadow-sm"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
+              <div className="relative flex-1">
+                <input
+                  type="number"
+                  min={durationUnit === 'mins' ? '5' : '0.25'}
+                  max={durationUnit === 'mins' ? '1440' : '24'}
+                  step={durationUnit === 'mins' ? '5' : '0.5'}
+                  value={durationInput}
+                  onChange={(e) => setDurationInput(e.target.value)}
+                  className="w-full py-2 px-3 text-center rounded-[12px] bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155] font-medium text-[14px] text-[#0B1F3A] dark:text-[#F1F5F9] focus:outline-none focus:border-[#0E9F8E]"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-[#5B6B7C] dark:text-[#94A3B8]">
+                  {durationUnit === 'mins' ? 'mins' : 'hrs'}
+                </span>
               </div>
+
+              <button
+                type="button"
+                onClick={() => handleStepChange(1)}
+                className="w-10 h-10 rounded-[12px] bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155] text-[#0B1F3A] dark:text-[#F1F5F9] flex items-center justify-center font-medium hover:border-[#0E9F8E] transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
             </div>
 
-            {/* Quick Presets */}
+            {/* Presets */}
             <div className="grid grid-cols-6 gap-1.5">
               {durationUnit === 'mins'
                 ? [15, 30, 45, 60, 90, 120].map((m) => (
@@ -345,10 +326,10 @@ export const BookingCheckoutModal: React.FC<BookingCheckoutModalProps> = ({
                       key={m}
                       type="button"
                       onClick={() => setDurationInput(String(m))}
-                      className={`py-1.5 px-1 rounded-xl text-xs font-bold transition-all border text-center ${
+                      className={`min-h-[36px] py-1 px-1 rounded-[10px] text-[12px] font-medium border text-center transition-colors ${
                         parseInt(durationInput) === m
-                          ? 'bg-[#2E9CCA] text-white border-[#2E9CCA] shadow-sm'
-                          : 'bg-white dark:bg-[#142036] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#2E9CCA]/50'
+                          ? 'bg-[#0E9F8E] text-white border-[#0E9F8E]'
+                          : 'bg-white dark:bg-[#1E293B] text-[#5B6B7C] dark:text-[#94A3B8] border-[#DDE5EC] dark:border-[#334155]'
                       }`}
                     >
                       {m}m
@@ -359,10 +340,10 @@ export const BookingCheckoutModal: React.FC<BookingCheckoutModalProps> = ({
                       key={h}
                       type="button"
                       onClick={() => setDurationInput(String(h))}
-                      className={`py-1.5 px-1 rounded-xl text-xs font-bold transition-all border text-center ${
+                      className={`min-h-[36px] py-1 px-1 rounded-[10px] text-[12px] font-medium border text-center transition-colors ${
                         parseFloat(durationInput) === h
-                          ? 'bg-[#2E9CCA] text-white border-[#2E9CCA] shadow-sm'
-                          : 'bg-white dark:bg-[#142036] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#2E9CCA]/50'
+                          ? 'bg-[#0E9F8E] text-white border-[#0E9F8E]'
+                          : 'bg-white dark:bg-[#1E293B] text-[#5B6B7C] dark:text-[#94A3B8] border-[#DDE5EC] dark:border-[#334155]'
                       }`}
                     >
                       {h}h
@@ -370,174 +351,146 @@ export const BookingCheckoutModal: React.FC<BookingCheckoutModalProps> = ({
                   ))}
             </div>
 
-            {/* Schedule Info Line */}
-            <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400">
-              <span className="flex items-center gap-1">
-                <Timer className="w-3.5 h-3.5 text-[#2E9CCA]" />
-                <span>Total Time: <strong className="text-slate-900 dark:text-white">{totalMinutes} mins</strong> ({effectiveDurationHours} hrs)</span>
-              </span>
-              <span>Valid till: <strong className="text-[#2FAE7B] font-mono">{projectedEndTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong></span>
+            <div className="flex items-center justify-between text-[12px] pt-1 border-t border-[#DDE5EC] dark:border-[#334155] text-[#5B6B7C] dark:text-[#94A3B8]">
+              <span>Duration: <strong className="text-[#0B1F3A] dark:text-[#F1F5F9]">{totalMinutes} mins</strong></span>
+              <span>Valid till: <strong className="text-[#0E9F8E] dark:text-[#14B8A6]">{projectedEndTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong></span>
             </div>
           </div>
 
           {/* Step 3: Vehicle Selector */}
           <div>
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 mb-2">
-              <span className="w-5 h-5 rounded-full bg-[#12213A] dark:bg-[#2E9CCA] text-white text-[10px] flex items-center justify-center font-bold">
+            <label className="text-[14px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9] flex items-center gap-1.5 mb-2">
+              <span className="w-5 h-5 rounded-full bg-[#0E9F8E] text-white text-[10px] flex items-center justify-center font-medium">
                 3
               </span>
-              <span>Vehicle for Automatic ANPR Entry</span>
+              <span>Vehicle for ANPR Entry</span>
             </label>
 
-            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#12213A] border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div className="p-3.5 rounded-[16px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155] flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#1D4E8F]/15 text-[#1D4E8F] dark:text-[#2E9CCA] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-[12px] bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6] flex items-center justify-center">
                   <Car className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="font-mono font-bold text-sm text-[#12213A] dark:text-white">
+                  <div className="font-mono font-medium text-[14px] text-[#0B1F3A] dark:text-[#F1F5F9]">
                     {currentVehicle.plateNumber}
                   </div>
-                  <div className="text-xs text-slate-500">
-                    {currentVehicle.nickname} · {currentVehicle.type.toUpperCase()}
+                  <div className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8]">
+                    {currentVehicle.nickname}
                   </div>
                 </div>
               </div>
-              <span className="text-[11px] font-semibold text-[#2FAE7B] bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
+              <span className="text-[11px] font-medium text-[#0E9F8E] dark:text-[#14B8A6] bg-[#0E9F8E]/10 px-2 py-0.5 rounded-[6px]">
                 ANPR Linked
               </span>
             </div>
           </div>
 
-          {/* Step 4: SMS Alert Notification Phone Number */}
+          {/* Step 4: SMS Alert Mobile */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-between">
+            <label className="text-[14px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9] flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <span className="w-5 h-5 rounded-full bg-[#12213A] dark:bg-[#2E9CCA] text-white text-[10px] flex items-center justify-center font-bold">
+                <span className="w-5 h-5 rounded-full bg-[#0E9F8E] text-white text-[10px] flex items-center justify-center font-medium">
                   4
                 </span>
-                <span>Twilio SMS Alert Mobile Number</span>
+                <span>SMS Alert Mobile Number</span>
               </span>
-              <span className="text-[10px] font-mono text-cyan-600 dark:text-cyan-400">Confirmation & 10m Alert</span>
+              <span className="text-[11px] text-[#5B6B7C] dark:text-[#94A3B8]">Confirmation SMS</span>
             </label>
 
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                <Phone className="w-4 h-4 text-[#2E9CCA]" />
-              </div>
               <input
                 type="tel"
                 value={phoneInput}
                 onChange={(e) => setPhoneInput(e.target.value)}
                 placeholder="+919876543210"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 dark:bg-[#12213A] border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-[#12213A] dark:text-white focus:outline-none focus:ring-1 focus:ring-[#2E9CCA]"
+                className="w-full px-3.5 py-2.5 rounded-[12px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155] text-[14px] font-mono font-medium text-[#0B1F3A] dark:text-[#F1F5F9] focus:outline-none focus:border-[#0E9F8E]"
               />
             </div>
-            {(!phoneInput || phoneInput === '+91' || phoneInput.length < 8) && (
-              <p className="text-[11px] text-amber-500 dark:text-amber-400 flex items-center gap-1">
-                <AlertCircle className="w-3 h-3 flex-shrink-0" />
-                <span>Please enter your phone number to receive the booking SMS confirmation.</span>
-              </p>
-            )}
           </div>
 
-          {/* Step 5: Payment Method */}
+          {/* Step 5: Payment Option */}
           <div>
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 mb-2">
-              <span className="w-5 h-5 rounded-full bg-[#12213A] dark:bg-[#2E9CCA] text-white text-[10px] flex items-center justify-center font-bold">
+            <label className="text-[14px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9] flex items-center gap-1.5 mb-2">
+              <span className="w-5 h-5 rounded-full bg-[#0E9F8E] text-white text-[10px] flex items-center justify-center font-medium">
                 5
               </span>
               <span>Payment Option</span>
             </label>
 
             <div className="grid grid-cols-3 gap-2">
-              {/* UPI Option */}
               <button
                 type="button"
                 onClick={() => setPaymentMethod('upi')}
-                className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
+                className={`min-h-[44px] p-2.5 rounded-[12px] border text-center transition-colors flex flex-col items-center justify-center ${
                   paymentMethod === 'upi'
-                    ? 'border-[#2E9CCA] bg-[#EBF7FC] dark:bg-[#1E2D48] ring-2 ring-[#2E9CCA] text-[#1D4E8F] dark:text-[#2E9CCA]'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#162235] text-slate-700 dark:text-slate-300'
+                    ? 'border-[#0E9F8E] bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6] font-medium'
+                    : 'border-[#DDE5EC] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[#5B6B7C] dark:text-[#94A3B8]'
                 }`}
               >
-                <Smartphone className="w-4 h-4 mb-0.5 text-[#2E9CCA]" />
-                <span className="text-xs font-bold">UPI / GPay</span>
-                <span className="text-[10px] text-slate-500">Instant</span>
+                <Smartphone className="w-4 h-4 mb-0.5 text-[#0E9F8E] dark:text-[#14B8A6]" />
+                <span className="text-[12px]">UPI</span>
               </button>
 
-              {/* Card Option */}
               <button
                 type="button"
                 onClick={() => setPaymentMethod('card')}
-                className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
+                className={`min-h-[44px] p-2.5 rounded-[12px] border text-center transition-colors flex flex-col items-center justify-center ${
                   paymentMethod === 'card'
-                    ? 'border-[#2E9CCA] bg-[#EBF7FC] dark:bg-[#1E2D48] ring-2 ring-[#2E9CCA] text-[#1D4E8F] dark:text-[#2E9CCA]'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#162235] text-slate-700 dark:text-slate-300'
+                    ? 'border-[#0E9F8E] bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6] font-medium'
+                    : 'border-[#DDE5EC] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[#5B6B7C] dark:text-[#94A3B8]'
                 }`}
               >
-                <CreditCard className="w-4 h-4 mb-0.5 text-[#2E9CCA]" />
-                <span className="text-xs font-bold">Card</span>
-                <span className="text-[10px] text-slate-500">Credit/Debit</span>
+                <CreditCard className="w-4 h-4 mb-0.5 text-[#0E9F8E] dark:text-[#14B8A6]" />
+                <span className="text-[12px]">Card</span>
               </button>
 
-              {/* Wallet Option */}
               <button
                 type="button"
                 onClick={() => setPaymentMethod('wallet')}
-                className={`p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center ${
+                className={`min-h-[44px] p-2.5 rounded-[12px] border text-center transition-colors flex flex-col items-center justify-center ${
                   paymentMethod === 'wallet'
-                    ? 'border-[#2E9CCA] bg-[#EBF7FC] dark:bg-[#1E2D48] ring-2 ring-[#2E9CCA] text-[#1D4E8F] dark:text-[#2E9CCA]'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#162235] text-slate-700 dark:text-slate-300'
+                    ? 'border-[#0E9F8E] bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6] font-medium'
+                    : 'border-[#DDE5EC] dark:border-[#334155] bg-white dark:bg-[#1E293B] text-[#5B6B7C] dark:text-[#94A3B8]'
                 }`}
               >
-                <Wallet className="w-4 h-4 mb-0.5 text-[#2FAE7B]" />
-                <span className="text-xs font-bold">VP Wallet</span>
-                <span className="text-[10px] font-bold text-[#2FAE7B]">₹{user.walletBalance}</span>
+                <Wallet className="w-4 h-4 mb-0.5 text-[#0E9F8E] dark:text-[#14B8A6]" />
+                <span className="text-[12px]">Wallet</span>
+                <span className="text-[10px]">₹{user.walletBalance}</span>
               </button>
             </div>
           </div>
 
-          {/* Pricing Breakdown Card */}
-          <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#1A2942] border border-slate-200 dark:border-slate-800 text-xs space-y-1.5">
-            <div className="flex justify-between text-slate-600 dark:text-slate-400">
-              <span>Base Parking ({totalMinutes} mins · {effectiveDurationHours} hrs × ₹{hourlyBase}/hr)</span>
+          {/* Pricing Breakdown */}
+          <div className="p-3.5 rounded-[16px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155] text-[13px] space-y-1.5">
+            <div className="flex justify-between text-[#5B6B7C] dark:text-[#94A3B8]">
+              <span>Base Parking ({totalMinutes} mins)</span>
               <span>₹{baseTotal}</span>
             </div>
-            <div className="flex justify-between text-slate-600 dark:text-slate-400">
-              <span>GST (18% Digital Parking Tax)</span>
+            <div className="flex justify-between text-[#5B6B7C] dark:text-[#94A3B8]">
+              <span>GST (18%)</span>
               <span>₹{taxGst}</span>
             </div>
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between font-bold text-sm text-[#12213A] dark:text-white">
+            <div className="pt-2 border-t border-[#DDE5EC] dark:border-[#334155] flex justify-between font-medium text-[15px] text-[#0B1F3A] dark:text-[#F1F5F9]">
               <span>Total Payable</span>
-              <span className="font-mono text-base text-[#1D4E8F] dark:text-[#2E9CCA]">₹{grandTotal}</span>
+              <span className="text-[#0E9F8E] dark:text-[#14B8A6]">₹{grandTotal}</span>
             </div>
           </div>
         </div>
 
         {/* Sticky Confirm Button */}
-        <div className="p-4 bg-white dark:bg-[#142036] border-t border-slate-200 dark:border-slate-800 space-y-2">
-          {smsStatusMessage && (
-            <div className="p-2.5 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-700 dark:text-cyan-300 text-xs font-semibold flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-cyan-500 flex-shrink-0" />
-              <span>{smsStatusMessage}</span>
-            </div>
-          )}
-
+        <div className="p-4 bg-white dark:bg-[#1E293B] border-t border-[#DDE5EC] dark:border-[#334155]">
           <button
             onClick={handleConfirm}
             disabled={isProcessing || !activeSlot}
-            className="w-full py-3.5 px-6 rounded-2xl bg-[#2FAE7B] hover:bg-[#279469] active:scale-98 text-white font-semibold text-sm shadow-lg disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+            className="w-full min-h-[44px] py-2.5 px-6 rounded-[12px] bg-[#0E9F8E] hover:bg-[#0B7F72] text-white font-medium text-[14px] shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {isProcessing ? (
-              <span className="flex items-center gap-2">
-                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                <span>Confirming Booking & Dispatching SMS...</span>
-              </span>
+              <span>Confirming Booking...</span>
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4" />
-                <span>Pay ₹{grandTotal} & Confirm ({totalMinutes} mins · Slot {activeSlot?.number})</span>
+                <span>Pay ₹{grandTotal} & Confirm ({activeSlot?.number})</span>
               </>
             )}
           </button>

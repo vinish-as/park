@@ -6,14 +6,8 @@ import {
   ShieldCheck,
   Zap,
   Activity,
-  Maximize2,
-  RefreshCw,
-  Volume2,
-  Lock,
-  Unlock,
   Sliders,
   Radio,
-  ExternalLink,
 } from 'lucide-react';
 import { CameraLiveModal } from '../common/CameraLiveModal';
 
@@ -22,7 +16,6 @@ export const AISimulatorView: React.FC = () => {
     activeLocation,
     gateLogs,
     isGateOpen,
-    gateStatusText,
     processGateScan,
     triggerGateOverride,
     toggleSlotStatus,
@@ -30,8 +23,7 @@ export const AISimulatorView: React.FC = () => {
   } = useParking();
 
   const [showCameraModal, setShowCameraModal] = useState(false);
-  const [simulatedPlate, setSimulatedPlate] = useState('MH 02 CZ 4481');
-  const [activeCam, setActiveCam] = useState<'overhead' | 'anpr_entry'>('overhead');
+  const [simulatedPlate] = useState('MH 02 CZ 4481');
   const [detectionConfidence, setDetectionConfidence] = useState(98.6);
   const [fps, setFps] = useState(30);
 
@@ -67,330 +59,305 @@ export const AISimulatorView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5 animate-fade-in">
+    <div className="space-y-4 animate-fade-in text-[#F1F5F9]">
       {/* Live Python Camera Connection Banner */}
-      <div className="p-4 rounded-3xl bg-slate-900 border border-slate-800 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
-        <div className="flex items-center gap-3">
-          <div
-            className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
-              cameraState.connected
-                ? 'bg-emerald-500/20 text-emerald-400 ring-2 ring-emerald-500/30'
-                : 'bg-rose-500/20 text-rose-400 ring-2 ring-rose-500/30'
-            }`}
+      <div className="p-3.5 rounded-[16px] bg-[#1E293B] border border-[#334155] flex flex-col gap-3 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div
+              className={`w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 ${
+                cameraState.connected
+                  ? 'bg-[#22C55E]/15 text-[#22C55E]'
+                  : 'bg-[#EF4444]/15 text-[#EF4444]'
+              }`}
+            >
+              <Camera className="w-4 h-4 animate-pulse" />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold text-[13px] text-[#F1F5F9]">
+                  Live Python Camera AI
+                </span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-[5px] text-[9.5px] font-bold ${
+                    cameraState.connected
+                      ? 'bg-[#22C55E]/15 text-[#22C55E]'
+                      : 'bg-[#EF4444]/15 text-[#EF4444]'
+                  }`}
+                >
+                  {cameraState.connected ? 'ONLINE' : 'OFFLINE'}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#94A3B8] font-mono truncate max-w-[200px]">
+                {cameraState.url}
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={() => setShowCameraModal(true)}
+            className="px-2.5 py-1.5 rounded-[10px] bg-[#F5A524] text-[#1A1203] text-[11px] font-semibold flex items-center gap-1 hover:bg-[#D97706] transition-colors"
           >
-            <Camera className="w-5 h-5 animate-pulse" />
+            <Sliders className="w-3 h-3" />
+            <span>Config</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1.5 text-center text-[10px] font-mono bg-[#0F172A] p-2 rounded-[10px] border border-[#334155]">
+          <div>
+            <span className="text-[#94A3B8] block">Cars</span>
+            <span className="text-[#F1F5F9] font-bold">{cameraState.carOccupied}/{cameraState.carTotal}</span>
           </div>
           <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-display font-bold text-sm text-white">
-                Live Python Camera Detection Feed
-              </span>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1.5 ${
-                  cameraState.connected
-                    ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                    : 'bg-rose-950 text-rose-300 border border-rose-800'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    cameraState.connected ? 'bg-emerald-400 animate-ping' : 'bg-rose-400'
-                  }`}
-                />
-                {cameraState.connected ? 'LIVE YOLOv8 ACTIVE' : 'OFFLINE'}
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 font-mono mt-0.5">
-              Source: <span className="text-[#2E9CCA] font-semibold">{cameraState.url}</span> · Cars:{' '}
-              <span className="text-white font-bold">{cameraState.carOccupied}/{cameraState.carTotal}</span> · Bikes:{' '}
-              <span className="text-white font-bold">{cameraState.bikeOccupied}/{cameraState.bikeTotal}</span> · Latency:{' '}
-              <span className="text-emerald-400 font-bold">{cameraState.latencyMs ?? 14}ms</span>
-            </p>
+            <span className="text-[#94A3B8] block">Bikes</span>
+            <span className="text-[#F1F5F9] font-bold">{cameraState.bikeOccupied}/{cameraState.bikeTotal}</span>
+          </div>
+          <div>
+            <span className="text-[#94A3B8] block">Latency</span>
+            <span className="text-[#22C55E] font-bold">{cameraState.latencyMs ?? 14}ms</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Top Telemetry Strip (2x2 Grid for Mobile) */}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="p-2.5 rounded-[12px] bg-[#1E293B] border border-[#334155] flex items-center gap-2">
+          <div className="w-7 h-7 rounded-[8px] bg-[#22C55E]/15 text-[#22C55E] flex items-center justify-center shrink-0">
+            <Activity className="w-3.5 h-3.5 animate-pulse" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[9.5px] text-[#94A3B8] uppercase font-mono truncate">AI Model</div>
+            <div className="font-mono font-bold text-[11px] text-[#22C55E] truncate">YOLOv8 v2.4</div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="p-2.5 rounded-[12px] bg-[#1E293B] border border-[#334155] flex items-center gap-2">
+          <div className="w-7 h-7 rounded-[8px] bg-[#F5A524]/15 text-[#F5A524] flex items-center justify-center shrink-0">
+            <Camera className="w-3.5 h-3.5" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[9.5px] text-[#94A3B8] uppercase font-mono truncate">Telemetry</div>
+            <div className="font-mono font-bold text-[11px] text-[#F5A524] truncate">{fps} FPS · 14ms</div>
+          </div>
+        </div>
+
+        <div className="p-2.5 rounded-[12px] bg-[#1E293B] border border-[#334155] flex items-center gap-2">
+          <div className="w-7 h-7 rounded-[8px] bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-3.5 h-3.5" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[9.5px] text-[#94A3B8] uppercase font-mono truncate">ANPR OCR</div>
+            <div className="font-mono font-bold text-[11px] text-purple-400 truncate">{detectionConfidence}%</div>
+          </div>
+        </div>
+
+        <div className="p-2.5 rounded-[12px] bg-[#1E293B] border border-[#334155] flex items-center gap-2">
+          <div className="w-7 h-7 rounded-[8px] bg-amber-500/15 text-[#F5A524] flex items-center justify-center shrink-0">
+            <Zap className="w-3.5 h-3.5" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[9.5px] text-[#94A3B8] uppercase font-mono truncate">Barrier</div>
+            <div className={`font-mono font-bold text-[11px] truncate ${isGateOpen ? 'text-[#22C55E]' : 'text-[#EF4444]'}`}>
+              {isGateOpen ? 'OPEN' : 'LOCKED'}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Feed 1: Overhead CCTV Slot Occupancy Detection */}
+      <div className="bg-[#1E293B] rounded-[16px] p-3.5 border border-[#334155] space-y-3">
+        <div className="flex items-center justify-between pb-2 border-b border-[#334155]">
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-ping" />
+            <span className="font-mono font-semibold text-[11.5px] text-[#F1F5F9]">
+              CAM 01 · OVERHEAD BAY MATRIX
+            </span>
+          </div>
+          <span className="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-[#0F172A] text-[#22C55E] border border-[#334155]">
+            LIVE 1080p
+          </span>
+        </div>
+
+        {/* 10 Live Slots Video HUD Grid (2 Rows of 5) */}
+        <div className="grid grid-cols-5 gap-1.5 p-2 bg-[#0F172A] rounded-[12px] border border-[#334155]">
+          {currentFloor.slots.slice(0, 10).map((slot) => {
+            const isAvail = slot.status === 'available';
+            const isOcc = slot.status === 'occupied';
+            const isRes = slot.status === 'reserved';
+
+            return (
+              <div
+                key={slot.id}
+                className={`rounded-[8px] border p-1 text-center flex flex-col justify-between h-16 ${
+                  isAvail
+                    ? 'border-[#22C55E]/40 bg-[#22C55E]/10 text-[#22C55E]'
+                    : isRes
+                    ? 'border-[#F5A524]/40 bg-[#F5A524]/10 text-[#F5A524]'
+                    : 'border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444]'
+                }`}
+              >
+                <span className="font-mono text-[8px] font-bold block truncate">
+                  {slot.number.replace('Slot ', 'S-')}
+                </span>
+
+                <div className="my-auto">
+                  {isAvail ? (
+                    <span className="text-[7.5px] font-mono block opacity-70">FREE</span>
+                  ) : (
+                    <Car className="w-3 h-3 mx-auto" />
+                  )}
+                </div>
+
+                <span className="text-[7px] font-mono uppercase font-bold block">
+                  {isAvail ? 'EMPTY' : isRes ? 'RSVD' : 'FULL'}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Quick Simulation Trigger Buttons */}
+        <div className="grid grid-cols-2 gap-2 pt-1">
           <button
-            onClick={() => setShowCameraModal(true)}
-            className="px-4 py-2 rounded-xl bg-[#2E9CCA] hover:bg-[#268bb6] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
+            onClick={handleSimulateSlotArrival}
+            className="py-2 px-2 rounded-[10px] bg-[#0F172A] border border-[#334155] hover:border-[#F5A524] text-[11px] font-medium text-[#F1F5F9] transition-colors"
           >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Configure Link</span>
+            + Park Simulated Car
+          </button>
+          <button
+            onClick={handleSimulateSlotDeparture}
+            className="py-2 px-2 rounded-[10px] bg-[#0F172A] border border-[#334155] hover:border-[#F5A524] text-[11px] font-medium text-[#F1F5F9] transition-colors"
+          >
+            - Free Occupied Slot
           </button>
         </div>
       </div>
-      {/* Top Telemetry Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-3 rounded-2xl bg-slate-900 text-white border border-slate-800 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-[#2FAE7B] flex items-center justify-center">
-            <Activity className="w-5 h-5 animate-pulse" />
-          </div>
-          <div>
-            <div className="text-[10px] text-slate-400 uppercase font-mono">Vision AI Engine</div>
-            <div className="font-mono font-bold text-xs text-[#2FAE7B]">YOLOv8-ParkNet v2.4</div>
-          </div>
-        </div>
 
-        <div className="p-3 rounded-2xl bg-slate-900 text-white border border-slate-800 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-cyan-500/20 text-[#2E9CCA] flex items-center justify-center">
-            <Camera className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-[10px] text-slate-400 uppercase font-mono">Camera Telemetry</div>
-            <div className="font-mono font-bold text-xs text-[#2E9CCA]">{fps} FPS · 14ms Latency</div>
-          </div>
-        </div>
-
-        <div className="p-3 rounded-2xl bg-slate-900 text-white border border-slate-800 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-[10px] text-slate-400 uppercase font-mono">ANPR OCR Model</div>
-            <div className="font-mono font-bold text-xs text-purple-400">{detectionConfidence}% Conf</div>
-          </div>
-        </div>
-
-        <div className="p-3 rounded-2xl bg-slate-900 text-white border border-slate-800 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
-            <Zap className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-[10px] text-slate-400 uppercase font-mono">Boom Barrier</div>
-            <div className={`font-mono font-bold text-xs ${isGateOpen ? 'text-[#2FAE7B]' : 'text-[#D9534F]'}`}>
-              {isGateOpen ? 'OPEN (LIFTED)' : 'CLOSED (LOCKED)'}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Dual Camera Feeds */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Feed 1: Overhead CCTV Slot Occupancy Detection */}
-        <div className="bg-slate-950 rounded-3xl p-4 border border-slate-800 shadow-xl flex flex-col justify-between text-white">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800/80 mb-3">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
-              <span className="font-mono font-bold text-xs tracking-wider text-slate-200">
-                CAM 01 · OVERHEAD LEVEL B1 MATRIX
-              </span>
-            </div>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/10 text-emerald-400">
-              LIVE 1080p 30FPS
+      {/* Feed 2: ANPR Boom Barrier Gate Camera Feed */}
+      <div className="bg-[#1E293B] rounded-[16px] p-3.5 border border-[#334155] space-y-3">
+        <div className="flex items-center justify-between pb-2 border-b border-[#334155]">
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-ping" />
+            <span className="font-mono font-semibold text-[11.5px] text-[#F1F5F9]">
+              CAM 02 · ANPR BARRIER GATE
             </span>
           </div>
-
-          {/* Video / Bounding Box Simulation Canvas */}
-          <div className="relative w-full min-h-64 rounded-2xl bg-slate-900 overflow-hidden border border-slate-800 flex items-center justify-center p-3">
-            {/* Grid Parking Bays (10 live slots: 5x2) */}
-            <div className="w-full h-full grid grid-cols-5 grid-rows-2 gap-2">
-              {currentFloor.slots.slice(0, 10).map((slot) => {
-                const isAvail = slot.status === 'available';
-                const isOcc = slot.status === 'occupied';
-                const isRes = slot.status === 'reserved';
-
-                return (
-                  <div
-                    key={slot.id}
-                    className={`relative rounded-xl border-2 p-1.5 flex flex-col justify-between transition-all ${
-                      isAvail
-                        ? 'border-[#2FAE7B] bg-[#2FAE7B]/10 text-[#2FAE7B]'
-                        : isRes
-                        ? 'border-[#E8A33D] bg-[#E8A33D]/10 text-[#E8A33D]'
-                        : 'border-[#D9534F] bg-[#D9534F]/10 text-[#D9534F]'
-                    }`}
-                  >
-                    {/* Bounding Box YOLO Label */}
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[8.5px] font-bold px-1 rounded bg-black/70">
-                        {slot.number}
-                      </span>
-                      <span className="text-[7.5px] font-mono opacity-80">
-                        {isAvail ? 'VACANT' : 'CAR'}
-                      </span>
-                    </div>
-
-                    {/* Center Vehicle or Empty space representation */}
-                    <div className="text-center my-auto">
-                      {isAvail ? (
-                        <div className="text-[9px] font-mono font-semibold tracking-wider opacity-60">
-                          EMPTY
-                        </div>
-                      ) : (
-                        <div>
-                          <Car className="w-4 h-4 mx-auto opacity-90 mb-0.5" />
-                          <span className="font-mono text-[7.5px] font-bold block bg-black/60 px-1 py-0.2 rounded truncate">
-                            {slot.currentPlate || 'KA 19 MG 4412'}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Corner AI crosshairs */}
-                    <div className="text-[7.5px] font-mono text-right opacity-60">
-                      {isAvail ? 'FREE' : isRes ? 'RESERVED' : 'OCCUPIED'}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Video HUD timestamp */}
-            <div className="absolute bottom-2 left-3 text-[9px] font-mono text-white/50">
-              {new Date().toISOString()} · AI MODEL CONF: 98.6%
-            </div>
-          </div>
-
-          {/* Quick Simulation Trigger Buttons */}
-          <div className="flex gap-2 mt-3 pt-3 border-t border-slate-800">
-            <button
-              onClick={handleSimulateSlotArrival}
-              className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition-colors flex items-center justify-center gap-1.5"
-            >
-              <span>+ Park Simulated Car</span>
-            </button>
-            <button
-              onClick={handleSimulateSlotDeparture}
-              className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition-colors flex items-center justify-center gap-1.5"
-            >
-              <span>- Free Occupied Slot</span>
-            </button>
-          </div>
+          <span
+            className={`text-[9.5px] font-mono px-2 py-0.5 rounded font-bold ${
+              isGateOpen ? 'bg-[#22C55E] text-[#0F172A]' : 'bg-[#EF4444] text-white'
+            }`}
+          >
+            {isGateOpen ? 'BARRIER OPEN' : 'LOCKED'}
+          </span>
         </div>
 
-        {/* Feed 2: ANPR Boom Barrier Gate Camera Feed */}
-        <div className="bg-slate-950 rounded-3xl p-4 border border-slate-800 shadow-xl flex flex-col justify-between text-white">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800/80 mb-3">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
-              <span className="font-mono font-bold text-xs tracking-wider text-slate-200">
-                CAM 02 · ANPR ENTRY GATE BARRIER
-              </span>
-            </div>
-            <span
-              className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold ${
-                isGateOpen ? 'bg-emerald-500 text-white animate-pulse' : 'bg-rose-500 text-white'
-              }`}
-            >
-              {isGateOpen ? 'BARRIER OPEN' : 'BARRIER LOCKED'}
-            </span>
-          </div>
-
-          {/* ANPR Canvas View with Boom Barrier Graphic */}
-          <div className="relative w-full h-64 rounded-2xl bg-gradient-to-b from-slate-900 to-black overflow-hidden border border-slate-800 flex flex-col justify-between p-4">
-            {/* Visual Boom Barrier Animation */}
-            <div className="relative w-full h-32 flex items-center justify-between px-6">
-              {/* Gate Control Post */}
-              <div className="flex flex-col items-center">
-                <div className="w-8 h-24 rounded-lg bg-amber-500 border-2 border-slate-900 relative flex flex-col items-center justify-around py-2">
-                  <div
-                    className={`w-3.5 h-3.5 rounded-full border border-black ${
-                      isGateOpen ? 'bg-emerald-400 shadow-[0_0_10px_#2FAE7B]' : 'bg-rose-600 shadow-[0_0_10px_#D9534F]'
-                    }`}
-                  />
-                  <div className="w-3.5 h-3.5 rounded-full border border-black bg-amber-400 opacity-30" />
-                  <div className="w-3.5 h-3.5 rounded-full border border-black bg-emerald-400 opacity-30" />
-                </div>
-                <div className="w-12 h-3 bg-slate-700 rounded-t mt-0.5" />
-              </div>
-
-              {/* Tilting Boom Barrier Arm */}
-              <div className="flex-1 relative h-6 flex items-center">
+        {/* ANPR Canvas View with Boom Barrier Graphic */}
+        <div className="relative w-full rounded-[12px] bg-[#0F172A] border border-[#334155] p-3 space-y-3">
+          {/* Visual Boom Barrier Animation */}
+          <div className="relative w-full h-18 flex items-center justify-between px-3">
+            {/* Gate Control Post */}
+            <div className="flex flex-col items-center">
+              <div className="w-6 h-16 rounded-[6px] bg-[#F5A524] border-2 border-[#0F172A] flex flex-col items-center justify-around py-1">
                 <div
-                  className={`h-4 w-full rounded-r-lg border-2 border-slate-900 transition-transform duration-700 origin-left ${
-                    isGateOpen ? '-rotate-60 -translate-y-6' : 'rotate-0'
+                  className={`w-2.5 h-2.5 rounded-full ${
+                    isGateOpen ? 'bg-[#22C55E]' : 'bg-[#EF4444]'
                   }`}
-                  style={{
-                    background:
-                      'repeating-linear-gradient(45deg, #D9534F, #D9534F 15px, #FFFFFF 15px, #FFFFFF 30px)',
-                  }}
                 />
+                <div className="w-2.5 h-2.5 rounded-full bg-black/30" />
               </div>
+              <div className="w-8 h-2 bg-[#334155] rounded-t mt-0.5" />
             </div>
 
-            {/* Simulated Approaching Car & ANPR OCR Crosshairs */}
-            <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-700 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-white text-black flex items-center justify-center">
-                  <Car className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-400 font-mono">TARGET PLATE OCR</div>
-                  <div className="font-mono font-bold text-sm text-amber-300">
-                    {simulatedPlate}
-                  </div>
-                </div>
-              </div>
-
-              <span className="text-[10px] font-mono text-emerald-400 px-2 py-1 rounded bg-emerald-950 border border-emerald-800 font-bold">
-                99.4% OCR MATCH
-              </span>
+            {/* Tilting Boom Barrier Arm */}
+            <div className="flex-1 relative h-4 flex items-center ml-2">
+              <div
+                className={`h-3 w-full rounded-r-md border border-[#0F172A] transition-transform duration-700 origin-left ${
+                  isGateOpen ? '-rotate-45 -translate-y-4' : 'rotate-0'
+                }`}
+                style={{
+                  background:
+                    'repeating-linear-gradient(45deg, #EF4444, #EF4444 10px, #FFFFFF 10px, #FFFFFF 20px)',
+                }}
+              />
             </div>
           </div>
 
-          {/* Gate Action Controls */}
-          <div className="flex gap-2 mt-3 pt-3 border-t border-slate-800">
-            <button
-              onClick={handleSimulateArrival}
-              className="flex-1 py-2.5 rounded-xl bg-[#2FAE7B] hover:bg-[#279469] text-xs font-semibold text-white transition-all flex items-center justify-center gap-1.5 shadow-md active:scale-98"
-            >
-              <span>Simulate Vehicle Arrival (ANPR Trigger)</span>
-            </button>
-            <button
-              onClick={() => triggerGateOverride('entry')}
-              className="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition-colors"
-              title="Manual Guard Override"
-            >
-              Manual Lift
-            </button>
+          {/* Simulated Approaching Car & ANPR OCR Crosshairs */}
+          <div className="p-2.5 rounded-[10px] bg-[#1E293B] border border-[#334155] flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-[6px] bg-white text-black flex items-center justify-center">
+                <Car className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-[9px] text-[#94A3B8] font-mono">TARGET OCR PLATE</div>
+                <div className="font-mono font-bold text-xs text-[#F5A524]">
+                  {simulatedPlate}
+                </div>
+              </div>
+            </div>
+
+            <span className="text-[9.5px] font-mono text-[#22C55E] px-2 py-0.5 rounded bg-[#22C55E]/15 border border-[#22C55E]/30 font-bold">
+              99.4% MATCH
+            </span>
           </div>
+        </div>
+
+        {/* Gate Action Controls */}
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button
+            onClick={handleSimulateArrival}
+            className="py-2.5 px-2 rounded-[10px] bg-[#F5A524] hover:bg-[#D97706] text-xs font-semibold text-[#1A1203] transition-all"
+          >
+            Trigger ANPR Gate
+          </button>
+          <button
+            onClick={() => triggerGateOverride('entry')}
+            className="py-2.5 px-2 rounded-[10px] bg-[#0F172A] border border-[#334155] hover:border-[#F5A524] text-xs font-medium text-[#F1F5F9] transition-colors"
+          >
+            Manual Barrier Lift
+          </button>
         </div>
       </div>
 
       {/* Live Gate Event Stream Log */}
-      <div className="bg-white dark:bg-[#142036] rounded-3xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
-        <h4 className="font-display font-bold text-sm text-[#12213A] dark:text-white mb-3">
-          Live ANPR & QR Gate Activity Stream
+      <div className="bg-[#1E293B] rounded-[16px] p-3.5 border border-[#334155] space-y-2.5">
+        <h4 className="font-semibold text-[13px] text-[#F1F5F9]">
+          Live ANPR Gate Log Stream
         </h4>
-        <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-          {gateLogs.map((log) => (
+        <div className="space-y-1.5 max-h-36 overflow-y-auto no-scrollbar">
+          {gateLogs.slice(0, 8).map((log) => (
             <div
               key={log.id}
-              className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0E1726] border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs"
+              className="p-2 rounded-[10px] bg-[#0F172A] border border-[#334155] flex items-center justify-between text-[11px]"
             >
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-slate-400 text-[11px]">{log.timestamp}</span>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[#94A3B8] text-[10px]">{log.timestamp}</span>
+                <span className="font-mono font-bold text-[#F1F5F9]">
+                  {log.plateNumber}
+                </span>
                 <span
-                  className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] uppercase ${
-                    log.type === 'entry'
-                      ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-                      : 'bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300'
+                  className={`px-1.5 py-0.2 rounded font-mono text-[9px] uppercase font-bold ${
+                    log.type === 'entry' ? 'text-[#0E9F8E]' : 'text-purple-400'
                   }`}
                 >
                   {log.type}
                 </span>
-                <span className="font-mono font-bold text-[#12213A] dark:text-white">
-                  {log.plateNumber}
-                </span>
-                <span className="text-slate-500 text-[11px] hidden sm:inline">{log.reason}</span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] text-slate-400">{log.confidence}%</span>
-                <span
-                  className={`font-bold text-[10px] px-2 py-0.5 rounded-full ${
-                    log.status === 'granted'
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                      : 'bg-rose-100 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300'
-                  }`}
-                >
-                  {log.status.toUpperCase()}
-                </span>
-              </div>
+              <span
+                className={`font-bold text-[9px] px-1.5 py-0.2 rounded ${
+                  log.status === 'granted'
+                    ? 'bg-[#22C55E]/15 text-[#22C55E]'
+                    : 'bg-[#EF4444]/15 text-[#EF4444]'
+                }`}
+              >
+                {log.status.toUpperCase()}
+              </span>
             </div>
           ))}
         </div>
       </div>
+
       {/* Camera Live Modal */}
       <CameraLiveModal
         isOpen={showCameraModal}

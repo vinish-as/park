@@ -2,15 +2,8 @@ import React, { useState } from 'react';
 import {
   FileText,
   Star,
-  CheckCircle2,
   Calendar,
-  Clock,
-  Printer,
-  Download,
   Car,
-  ChevronRight,
-  Shield,
-  MessageSquare,
 } from 'lucide-react';
 import { Booking } from '../../types';
 import { useParking } from '../../context/ParkingContext';
@@ -30,109 +23,112 @@ export const ParkingHistoryView: React.FC = () => {
     setReviewText('');
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   return (
-    <div className="max-w-md mx-auto p-4 space-y-4 pb-20 animate-fade-in">
+    <div className="max-w-md mx-auto p-4 space-y-4 pb-20 animate-fade-in font-sans">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="font-display font-bold text-lg text-[#12213A] dark:text-white">
+          <h3 className="text-[18px] sm:text-[20px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9]">
             {t.history}
           </h3>
-          <p className="text-xs text-slate-500">Your past parking sessions and tax receipts</p>
+          <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8]">
+            Past parking sessions and receipts
+          </p>
         </div>
-        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-[#1E2D48] text-slate-600 dark:text-slate-300">
-          {bookings.length} records
+        <span className="text-[12px] font-medium px-2.5 py-1 rounded-[8px] bg-[#F5F8FA] dark:bg-[#1E293B] text-[#5B6B7C] dark:text-[#94A3B8] border border-[#DDE5EC] dark:border-[#334155]">
+          {bookings.length} passes
         </span>
       </div>
 
       {/* Bookings List */}
       <div className="space-y-3">
         {bookings.map((booking) => {
-          const isCompleted = booking.status === 'completed';
           const isActive = booking.status === 'active';
 
           return (
             <div
               key={booking.id}
-              className="p-4 rounded-2xl bg-white dark:bg-[#162235] border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow transition-shadow space-y-3"
+              className="p-4 rounded-[16px] bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155] shadow-sm space-y-3"
             >
               <div className="flex items-start justify-between">
                 <div>
                   <div className="flex items-center gap-1.5 mb-1">
                     <span
-                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                      className={`text-[11px] font-medium uppercase px-2 py-0.5 rounded-[6px] ${
                         isActive
-                          ? 'bg-emerald-50 text-[#2FAE7B] border border-emerald-200 dark:bg-emerald-950/40'
-                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                          ? 'bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6] border border-[#0E9F8E]/25'
+                          : 'bg-[#F5F8FA] text-[#5B6B7C] dark:bg-[#0F172A] dark:text-[#94A3B8]'
                       }`}
                     >
                       {booking.status}
                     </span>
-                    <span className="text-xs font-mono font-bold text-slate-400">#{booking.id}</span>
+                    <span className="text-[12px] font-mono text-[#5B6B7C] dark:text-[#94A3B8]">
+                      #{booking.id}
+                    </span>
                   </div>
-                  <h4 className="font-display font-bold text-sm text-[#12213A] dark:text-white">
+                  <h4 className="text-[15px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9]">
                     {booking.locationName}
                   </h4>
-                  <p className="text-[11px] text-slate-500 line-clamp-1">{booking.locationAddress}</p>
+                  <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8] line-clamp-1">
+                    {booking.locationAddress}
+                  </p>
                 </div>
 
                 <div className="text-right">
-                  <span className="font-mono font-bold text-base text-[#12213A] dark:text-white">
+                  <span className="font-medium text-[16px] text-[#0B1F3A] dark:text-[#F1F5F9] block">
                     ₹{booking.totalAmount}
                   </span>
-                  <span className="text-[10px] text-slate-400 block uppercase font-mono">
+                  <span className="text-[11px] text-[#5B6B7C] dark:text-[#94A3B8] uppercase font-mono">
                     {booking.paymentMethod}
                   </span>
                 </div>
               </div>
 
               {/* Slot & Vehicle Info */}
-              <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-[#12213A] text-xs">
+              <div className="flex items-center justify-between p-2.5 rounded-[12px] bg-[#F5F8FA] dark:bg-[#0F172A] text-[12px] border border-[#DDE5EC] dark:border-[#334155]">
                 <div className="flex items-center gap-2">
-                  <Car className="w-3.5 h-3.5 text-[#2E9CCA]" />
-                  <span className="font-mono font-semibold text-[#12213A] dark:text-white">
+                  <Car className="w-3.5 h-3.5 text-[#0E9F8E] dark:text-[#14B8A6]" />
+                  <span className="font-mono font-medium text-[#0B1F3A] dark:text-[#F1F5F9]">
                     {booking.vehiclePlate}
                   </span>
                 </div>
-                <div className="font-semibold text-slate-600 dark:text-slate-300">
-                  Slot <span className="text-[#1D4E8F] dark:text-[#2E9CCA]">{booking.slotNumber}</span> ({booking.floorName})
+                <div className="text-[#5B6B7C] dark:text-[#94A3B8]">
+                  Slot <span className="text-[#0E9F8E] dark:text-[#14B8A6] font-medium">{booking.slotNumber}</span>
                 </div>
               </div>
 
               {/* Date & Actions */}
-              <div className="flex items-center justify-between pt-1 text-xs text-slate-500 border-t border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-slate-400" />
+              <div className="flex items-center justify-between pt-1 text-[12px] text-[#5B6B7C] dark:text-[#94A3B8] border-t border-[#DDE5EC] dark:border-[#334155]">
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-[#5B6B7C]" />
                   <span>{new Date(booking.startTime).toLocaleDateString()}</span>
                 </div>
 
                 <div className="flex items-center gap-2">
                   {booking.rating ? (
-                    <div className="flex items-center gap-1 text-amber-500 font-bold text-xs">
-                      <Star className="w-3.5 h-3.5 fill-amber-400" />
+                    <div className="flex items-center gap-1 text-[#F5A524] font-medium text-[12px]">
+                      <Star className="w-3.5 h-3.5 fill-[#F5A524]" />
                       <span>{booking.rating}/5</span>
                     </div>
                   ) : (
                     <button
+                      type="button"
                       onClick={() => {
                         setRatingBooking(booking);
                         setStarCount(5);
                       }}
-                      className="text-xs font-semibold text-[#1D4E8F] dark:text-[#2E9CCA] hover:underline"
+                      className="text-[12px] font-medium text-[#0E9F8E] dark:text-[#14B8A6] hover:underline"
                     >
-                      Rate & Review
+                      Rate
                     </button>
                   )}
 
                   <button
+                    type="button"
                     onClick={() => setSelectedReceipt(booking)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-[#1E2D48] hover:bg-[#2E9CCA]/20 text-[#12213A] dark:text-white hover:text-[#1D4E8F] dark:hover:text-[#2E9CCA] font-semibold text-xs transition-all border border-slate-200 dark:border-slate-700"
+                    className="min-h-[36px] flex items-center gap-1 px-2.5 py-1 rounded-[10px] bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155] text-[#0B1F3A] dark:text-[#F1F5F9] hover:border-[#0E9F8E] text-[12px] font-medium transition-colors"
                   >
-                    <FileText className="w-3.5 h-3.5 text-[#2E9CCA]" />
-                    <span>QR Receipt</span>
+                    <FileText className="w-3.5 h-3.5 text-[#0E9F8E] dark:text-[#14B8A6]" />
+                    <span>Receipt</span>
                   </button>
                 </div>
               </div>
@@ -141,65 +137,70 @@ export const ParkingHistoryView: React.FC = () => {
         })}
       </div>
 
-      {/* Official Tax Invoice & Contactless QR Pass Modal */}
-      <BookingReceiptModal
-        booking={selectedReceipt}
-        isOpen={Boolean(selectedReceipt)}
-        onClose={() => setSelectedReceipt(null)}
-      />
-
-      {/* 5-Star Rating Modal */}
+      {/* Review Modal */}
       {ratingBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="w-full max-w-sm bg-white dark:bg-[#142036] rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-700 text-center">
-            <h4 className="font-display font-bold text-base text-[#12213A] dark:text-white mb-1">
-              Rate Your Parking Experience
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in font-sans">
+          <div className="w-full max-w-sm bg-white dark:bg-[#1E293B] rounded-[20px] p-6 shadow-sm border border-[#DDE5EC] dark:border-[#334155] space-y-4">
+            <h4 className="text-[18px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9]">
+              Rate Parking Experience
             </h4>
-            <p className="text-xs text-slate-500 mb-4">{ratingBooking.locationName}</p>
+            <p className="text-[13px] text-[#5B6B7C] dark:text-[#94A3B8]">
+              {ratingBooking.locationName} · Slot {ratingBooking.slotNumber}
+            </p>
 
-            {/* Stars */}
-            <div className="flex justify-center gap-2 mb-4">
+            <div className="flex justify-center gap-2 py-2">
               {[1, 2, 3, 4, 5].map((s) => (
                 <button
                   key={s}
+                  type="button"
                   onClick={() => setStarCount(s)}
-                  className="p-1 text-2xl transition-transform hover:scale-125"
+                  className="p-1"
                 >
                   <Star
                     className={`w-7 h-7 ${
-                      s <= starCount ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-slate-700'
+                      s <= starCount
+                        ? 'fill-[#F5A524] text-[#F5A524]'
+                        : 'text-[#DDE5EC] dark:text-[#334155]'
                     }`}
                   />
                 </button>
               ))}
             </div>
 
-            {/* Review Input */}
             <textarea
+              rows={3}
               value={reviewText}
               onChange={(e) => setReviewText(e.target.value)}
-              placeholder="How was the slot detection and gate entry? (Optional)"
-              rows={3}
-              className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#12213A] text-xs text-[#12213A] dark:text-white focus:outline-none focus:ring-1 focus:ring-[#2E9CCA] mb-4 resize-none"
+              placeholder="Leave feedback on slot cleanliness, security, barrier entry..."
+              className="w-full p-3 rounded-[12px] border border-[#DDE5EC] dark:border-[#334155] bg-[#F5F8FA] dark:bg-[#0F172A] text-[13px] text-[#0B1F3A] dark:text-[#F1F5F9] focus:outline-none focus:border-[#0E9F8E]"
             />
 
             <div className="flex gap-2">
               <button
+                type="button"
                 onClick={() => setRatingBooking(null)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300"
+                className="flex-1 min-h-[44px] py-2 rounded-[12px] border border-[#DDE5EC] dark:border-[#334155] text-[13px] font-medium text-[#5B6B7C] dark:text-[#94A3B8]"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleRateSubmit}
-                className="flex-1 py-2.5 rounded-xl bg-[#2FAE7B] text-white text-xs font-semibold shadow-md hover:bg-[#279469]"
+                className="flex-1 min-h-[44px] py-2 rounded-[12px] bg-[#0E9F8E] hover:bg-[#0B7F72] text-white text-[13px] font-medium shadow-sm"
               >
-                Submit Rating
+                Submit
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* Booking Receipt Modal */}
+      <BookingReceiptModal
+        booking={selectedReceipt}
+        isOpen={Boolean(selectedReceipt)}
+        onClose={() => setSelectedReceipt(null)}
+      />
     </div>
   );
 };
