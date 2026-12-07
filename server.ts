@@ -603,7 +603,7 @@ interface LocalMongoSlot {
   slotNumber: number;
   slotId: string;
   number: string;
-  status: 'available' | 'occupied' | 'reserved';
+  status: 'available' | 'occupied' | 'reserved' | 'unknown';
   isOccupied: boolean;
   currentPlate: string | null;
   occupiedSince?: string;
@@ -612,10 +612,10 @@ interface LocalMongoSlot {
 
 // Local in-memory store for slots 1-4 (defaults to completely empty / available)
 let localMongoSlots: LocalMongoSlot[] = [
-  { slotNumber: 1, slotId: 'sit-s1', number: 'Slot 01', status: 'available', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
-  { slotNumber: 2, slotId: 'sit-s2', number: 'Slot 02', status: 'available', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
-  { slotNumber: 3, slotId: 'sit-s3', number: 'Slot 03', status: 'available', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
-  { slotNumber: 4, slotId: 'sit-s4', number: 'Slot 04', status: 'available', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
+  { slotNumber: 1, slotId: 'sit-s1', number: 'Slot 01', status: 'unknown', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
+  { slotNumber: 2, slotId: 'sit-s2', number: 'Slot 02', status: 'unknown', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
+  { slotNumber: 3, slotId: 'sit-s3', number: 'Slot 03', status: 'unknown', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
+  { slotNumber: 4, slotId: 'sit-s4', number: 'Slot 04', status: 'unknown', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
 ];
 
 export async function connectToMongoDB(): Promise<MongoClient | null> {
@@ -800,9 +800,9 @@ app.get('/api/mongodb/status', async (req: Request, res: Response) => {
 });
 
 // Helper function to interpret raw status values from various IoT/database formats
-function parseSlotStatusValue(val: any): { isOccupied: boolean; isReserved: boolean; status: 'available' | 'occupied' | 'reserved' } {
+function parseSlotStatusValue(val: any): { isOccupied: boolean; isReserved: boolean; status: 'available' | 'occupied' | 'reserved' | 'unknown' } {
   if (val === null || val === undefined) {
-    return { isOccupied: false, isReserved: false, status: 'available' };
+    return { isOccupied: false, isReserved: false, status: 'unknown' };
   }
 
   const str = String(val).toLowerCase().trim();
@@ -985,12 +985,12 @@ app.get('/api/mongodb/slots', async (req: Request, res: Response) => {
           };
         }
 
-        // Default when no document exists in entries for this slot: SHOW EMPTY
+        // Missing records do not imply that a slot is empty.
         return {
           slotNumber: num,
           slotId: `sit-s${num}`,
           number: `Slot 0${num}`,
-          status: 'available',
+          status: 'unknown',
           isOccupied: false,
           currentPlate: null,
           updatedAt: new Date().toISOString(),

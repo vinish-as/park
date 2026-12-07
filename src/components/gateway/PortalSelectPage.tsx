@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Sparkles,
   MapPin,
-  QrCode,
   Zap,
   Lock,
 } from 'lucide-react';
@@ -13,11 +12,13 @@ import {
 interface PortalSelectPageProps {
   onSelectUser: () => void;
   onSelectAdmin: () => void;
+  onSelectGuest: () => void;
 }
 
 export const PortalSelectPage: React.FC<PortalSelectPageProps> = ({
   onSelectUser,
   onSelectAdmin,
+  onSelectGuest,
 }) => {
   return (
     <div className="relative w-full h-full min-h-0 flex flex-col justify-between p-5 bg-[#0F172A] text-[#F1F5F9] font-sans overflow-y-auto no-scrollbar">
@@ -69,7 +70,7 @@ export const PortalSelectPage: React.FC<PortalSelectPageProps> = ({
             </div>
           </div>
 
-          <div className="pt-1">
+          <div className="pt-1 space-y-2">
             <button
               type="button"
               onClick={onSelectUser}
@@ -77,6 +78,13 @@ export const PortalSelectPage: React.FC<PortalSelectPageProps> = ({
             >
               <span>User Sign In / Sign Up</span>
               <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onSelectGuest}
+              className="w-full min-h-[44px] py-2.5 px-4 rounded-[12px] border border-[#475569] hover:border-[#0E9F8E] bg-[#0F172A]/40 hover:bg-[#0E9F8E]/10 text-[#E2E8F0] font-medium text-[14px] transition-colors"
+            >
+              Continue as Guest
             </button>
           </div>
         </div>

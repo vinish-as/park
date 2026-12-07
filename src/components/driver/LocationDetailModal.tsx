@@ -3,14 +3,11 @@ import {
   X,
   Star,
   MapPin,
-  Clock,
   Shield,
   Zap,
   Car,
   CheckCircle2,
-  Navigation,
   ArrowRight,
-  Info,
 } from 'lucide-react';
 import { ParkingLocation } from '../../types';
 import { useParking } from '../../context/ParkingContext';
@@ -28,20 +25,29 @@ export const LocationDetailModal: React.FC<LocationDetailModalProps> = ({
   onClose,
   onProceedToBooking,
 }) => {
-  const { t } = useParking();
+  const { t, cameraState, liveMongoSlots } = useParking();
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [selectedFloorIdx, setSelectedFloorIdx] = useState(0);
 
   if (!isOpen || !location) return null;
 
-  let availableCount = 0;
-  let totalCount = 0;
-  location.floors.forEach((f) => {
-    totalCount += f.slots.length;
-    f.slots.forEach((s) => {
-      if (s.status === 'available') availableCount++;
-    });
-  });
+  const hasLiveAvailability =
+    location.id === 'loc-sit' &&
+    cameraState.connected &&
+    cameraState.carTotal + cameraState.bikeTotal > 0;
+  const reservedCars = cameraState.slots.filter(
+    (slot) =>
+      slot.kind === 'car' &&
+      slot.status === 'EMPTY' &&
+      liveMongoSlots.some(
+        (mongoSlot) => mongoSlot.slotNumber === slot.id && mongoSlot.status === 'reserved'
+      )
+  ).length;
+  const availableCars = Math.max(
+    0,
+    cameraState.carTotal - cameraState.carOccupied - reservedCars
+  );
+  const availableBikes = Math.max(0, cameraState.bikeTotal - cameraState.bikeOccupied);
 
   const activeFloor = location.floors[selectedFloorIdx] || location.floors[0];
 
@@ -106,17 +112,35 @@ export const LocationDetailModal: React.FC<LocationDetailModalProps> = ({
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {/* Live Availability Banner */}
-          <div className="flex items-center justify-between p-3.5 rounded-[12px] bg-[#0E9F8E]/10 border border-[#0E9F8E]/25 text-xs">
+          <div className={`flex items-center justify-between p-3.5 rounded-[12px] text-xs ${
+            hasLiveAvailability
+              ? 'bg-[#0E9F8E]/10 border border-[#0E9F8E]/25'
+              : 'bg-slate-100 dark:bg-[#0F172A] border border-slate-300 dark:border-slate-700'
+          }`}>
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-[12px] bg-[#0E9F8E]/20 text-[#0E9F8E] flex items-center justify-center font-bold">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#0E9F8E]" />
+                <span className={`w-2.5 h-2.5 rounded-full ${
+                  hasLiveAvailability ? 'bg-[#0E9F8E]' : 'bg-slate-400'
+                }`} />
               </div>
               <div>
                 <div className="font-semibold text-[#0B1F3A] dark:text-[#F1F5F9]">
-                  {availableCount} Available Spots Right Now
+                  {hasLiveAvailability
+                    ? `Cars: ${
+                        cameraState.carTotal > 0
+                          ? `${availableCars} available, ${cameraState.carOccupied} occupied`
+                          : 'unavailable'
+                      } · Bikes: ${
+                        cameraState.bikeTotal > 0
+                          ? `${availableBikes} available, ${cameraState.bikeOccupied} occupied`
+                          : 'unavailable'
+                      }`
+                    : 'Live availability unavailable'}
                 </div>
                 <div className="text-[#5B6B7C] dark:text-[#94A3B8] text-[11px]">
-                  Verified by Overhead AI Cameras ({totalCount} capacity)
+                  {hasLiveAvailability
+                    ? 'Physical occupancy verified by the live camera feed'
+                    : 'Waiting for live camera telemetry'}
                 </div>
               </div>
             </div>
@@ -185,19 +209,39 @@ export const LocationDetailModal: React.FC<LocationDetailModalProps> = ({
             <div className="p-3.5 rounded-[16px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155]">
               <div className="grid grid-cols-4 gap-2 mb-3">
                 {activeFloor.slots.map((slot) => {
-                  const isAvail = slot.status === 'available';
-                  const isOcc = slot.status === 'occupied';
-                  const isRes = slot.status === 'reserved';
+                  const match = slot.id.match(/^sit-([sb])(\d+)$/);
+                  const cameraSlot =
+                    hasLiveAvailability && match
+                      ? cameraState.slots.find(
+                          (item) =>
+                            item.kind === (match[1] === 'b' ? 'bike' : 'car') &&
+                            item.id === Number(match[2])
+                        )
+                      : undefined;
+                  const isOcc = cameraSlot?.status === 'OCCUPIED';
+                  const isRes =
+                    cameraSlot?.status === 'EMPTY' &&
+                    match?.[1] === 's' &&
+                    liveMongoSlots.some(
+                      (mongoSlot) =>
+                        mongoSlot.slotNumber === Number(match[2]) &&
+                        mongoSlot.status === 'reserved'
+                    );
+                  const isAvail = cameraSlot?.status === 'EMPTY' && !isRes;
 
                   return (
                     <div
                       key={slot.id}
                       className={`p-2 rounded-[12px] border text-center font-mono text-xs font-semibold transition-all ${
-                        isAvail
+                        !cameraSlot
+                          ? 'border-slate-300 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
+                          : isAvail
                           ? 'border-[#0E9F8E]/30 bg-[#0E9F8E]/10 text-[#0E9F8E]'
                           : isRes
                           ? 'border-[#F5A524]/40 bg-[#F5A524]/10 text-[#F5A524]'
-                          : 'border-[#E5484D]/30 bg-[#E5484D]/10 text-[#E5484D]'
+                          : isOcc
+                          ? 'border-[#E5484D]/30 bg-[#E5484D]/10 text-[#E5484D]'
+                          : 'border-slate-300 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
                       }`}
                     >
                       <div className="flex items-center justify-center gap-1">
@@ -205,7 +249,7 @@ export const LocationDetailModal: React.FC<LocationDetailModalProps> = ({
                         <span>{slot.number}</span>
                       </div>
                       <span className="text-[10px] font-sans font-normal opacity-80 block">
-                        {isAvail ? 'FREE' : isRes ? 'RESERVED' : 'OCCUPIED'}
+                        {!cameraSlot ? 'N/A' : isAvail ? 'AVAILABLE' : isRes ? 'RESERVED' : isOcc ? 'OCCUPIED' : 'N/A'}
                       </span>
                     </div>
                   );
@@ -214,6 +258,8 @@ export const LocationDetailModal: React.FC<LocationDetailModalProps> = ({
 
               {/* Status Legend */}
               <div className="flex items-center justify-around pt-2.5 border-t border-[#DDE5EC] dark:border-[#334155] text-[11px] text-[#5B6B7C] dark:text-[#94A3B8]">
+                {hasLiveAvailability ? (
+                  <>
                 <span className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#0E9F8E]" /> Available
                 </span>
@@ -223,6 +269,10 @@ export const LocationDetailModal: React.FC<LocationDetailModalProps> = ({
                 <span className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#E5484D]" /> Occupied
                 </span>
+                  </>
+                ) : (
+                  <span>Slot status unavailable</span>
+                )}
               </div>
             </div>
           </div>

@@ -94,7 +94,9 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onSwitchPortal
               </h3>
               <ShieldCheck className="w-4 h-4 text-[#0E9F8E] dark:text-[#14B8A6] shrink-0" />
             </div>
-            <p className="text-[13px] text-[#5B6B7C] dark:text-[#94A3B8] font-mono">{user.phone}</p>
+            {user.phone && (
+              <p className="text-[13px] text-[#5B6B7C] dark:text-[#94A3B8] font-mono">{user.phone}</p>
+            )}
             <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8] truncate">{user.email}</p>
           </div>
         </div>
@@ -366,7 +368,9 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onSwitchPortal
         <div className="p-3 rounded-[12px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155] flex items-center justify-between">
           <div className="min-w-0">
             <p className="font-medium text-[14px] text-[#0B1F3A] dark:text-[#F1F5F9] truncate">{user.name}</p>
-            <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8] font-mono">{user.phone}</p>
+            <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8] font-mono">
+              {user.phone || user.email}
+            </p>
           </div>
           <span className="text-[11px] text-[#5B6B7C] dark:text-[#94A3B8]">
             Member: Active

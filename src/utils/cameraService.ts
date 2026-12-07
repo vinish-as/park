@@ -4,8 +4,8 @@ import { buildApiUrl, getAuthHeaders, isInsecureUrlForHttps } from './apiClient'
  * SmartPark Python AI Camera & Flask Gateway Service
  * Connects to the live YOLOv8 + ByteTrack + EasyOCR detection server:
  * - Local dev: via Vite proxy (/camera-api -> http://127.0.0.1:5000)
- * - Production (Vercel): via same-origin Vercel rewrite (/camera-api -> Cloudflare Tunnel)
- *   or optional VITE_CAMERA_API_URL override.
+ * - Production guest polling: same-origin /api/camera/status gateway.
+ * - Operator camera configuration can still use /camera-api or an HTTPS override.
  */
 
 export interface CameraSlotItem {
@@ -37,6 +37,11 @@ export interface CameraTelemetryState {
   lastUpdated: string | null;
   error?: string | null;
   latencyMs?: number;
+}
+
+interface CameraFetchOptions {
+  forceBackendGateway?: boolean;
+  includeAdminAuth?: boolean;
 }
 
 const STORAGE_KEY_CAMERA_URL = 'smartpark_camera_url';
@@ -96,15 +101,21 @@ function isValidCameraPayload(json: any): json is CameraStatusPayload {
 /**
  * Fetch real-time slot telemetry from the Flask AI camera server
  */
-export async function fetchCameraStatus(overrideUrl?: string): Promise<{
+export async function fetchCameraStatus(
+  overrideUrl?: string,
+  options: CameraFetchOptions = {}
+): Promise<{
   success: boolean;
   data?: CameraStatusPayload;
   latencyMs: number;
   error?: string;
 }> {
   const targetBase = (overrideUrl || getCameraUrl()).replace(/\/+$/, '');
-  const useBackendGateway = !overrideUrl && targetBase === DEFAULT_PROXY_ENDPOINT;
-  const url = useBackendGateway
+  const useBackendGateway =
+    options.forceBackendGateway || (!overrideUrl && targetBase === DEFAULT_PROXY_ENDPOINT);
+  const url = options.forceBackendGateway
+    ? '/api/camera/status'
+    : useBackendGateway
     ? buildApiUrl('/api/camera/status')
     : `${targetBase}/api/status`;
   const startTime = Date.now();
@@ -117,7 +128,7 @@ export async function fetchCameraStatus(overrideUrl?: string): Promise<{
       method: 'GET',
       headers: {
         Accept: 'application/json',
-        ...(useBackendGateway ? getAuthHeaders(true) : {}),
+        ...(useBackendGateway && options.includeAdminAuth !== false ? getAuthHeaders(true) : {}),
       },
       cache: 'no-store',
       signal: controller.signal,
@@ -165,7 +176,12 @@ export async function fetchCameraStatus(overrideUrl?: string): Promise<{
     const latencyMs = Date.now() - startTime;
 
     // Only attempt Vite dev proxy fallback in local development when using a custom URL
-    if (import.meta.env.DEV && !overrideUrl && targetBase !== DEFAULT_PROXY_ENDPOINT) {
+    if (
+      !options.forceBackendGateway &&
+      import.meta.env.DEV &&
+      !overrideUrl &&
+      targetBase !== DEFAULT_PROXY_ENDPOINT
+    ) {
       try {
         const fallbackRes = await fetch(`${DEFAULT_PROXY_ENDPOINT}/api/status`, {
           headers: { Accept: 'application/json' },

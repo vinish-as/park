@@ -7,7 +7,7 @@ import { ActiveParkingView } from './ActiveParkingView';
 import { ParkingHistoryView } from './ParkingHistoryView';
 import { UserProfileView } from './UserProfileView';
 import { WalletView } from './WalletView';
-import { BottomNav, DriverTab } from './BottomNav';
+import { BottomNav } from './BottomNav';
 import { LocationDetailModal } from './LocationDetailModal';
 import { BookingCheckoutModal } from './BookingCheckoutModal';
 import { BookingConfirmedModal } from './BookingConfirmedModal';
@@ -15,6 +15,7 @@ import { OnboardingModal } from './OnboardingModal';
 import { AuthPage } from './AuthPage';
 import { QRScannerModal } from '../common/QRScannerModal';
 import { Navigation, ArrowRight } from 'lucide-react';
+import { GuestAccessModal } from './GuestAccessModal';
 
 interface DriverAppProps {
   onSwitchPortal?: () => void;
@@ -23,6 +24,8 @@ interface DriverAppProps {
 export const DriverApp: React.FC<DriverAppProps> = ({ onSwitchPortal }) => {
   const {
     activeBooking,
+    isAuthenticated,
+    isGuest,
     driverTab: activeTab,
     setDriverTab: setActiveTab,
   } = useParking();
@@ -33,9 +36,10 @@ export const DriverApp: React.FC<DriverAppProps> = ({ onSwitchPortal }) => {
 
   // First-time onboarding / Auth / QR Scanner modal toggles
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
-    return !localStorage.getItem('vp_onboarded');
+    return !isGuest && !localStorage.getItem('vp_onboarded');
   });
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
+  const [showGuestAccessModal, setShowGuestAccessModal] = useState(false);
   const [showQRScanner, setShowQRScanner] = useState<boolean>(false);
 
   // Turn-by-turn in-app navigation overlay simulation
@@ -60,6 +64,27 @@ export const DriverApp: React.FC<DriverAppProps> = ({ onSwitchPortal }) => {
     setCheckoutLocation(location);
   };
 
+  const handleInitiateBooking = (location: ParkingLocation) => {
+    if (isGuest || !isAuthenticated) {
+      setShowGuestAccessModal(true);
+      return;
+    }
+    handleStartBooking(location);
+  };
+
+  const handleSelectTab = (tab: typeof activeTab) => {
+    if (tab !== 'explore' && (isGuest || !isAuthenticated)) {
+      setShowGuestAccessModal(true);
+      return;
+    }
+    setActiveTab(tab);
+  };
+
+  const handleOpenAuth = () => {
+    setShowGuestAccessModal(false);
+    setShowAuthModal(true);
+  };
+
   const handleBookingSuccess = (booking: Booking) => {
     setCheckoutLocation(null);
     setJustConfirmedBooking(booking);
@@ -70,10 +95,21 @@ export const DriverApp: React.FC<DriverAppProps> = ({ onSwitchPortal }) => {
       {/* Top Driver App Header */}
       <div className="flex-shrink-0 z-20">
         <DriverHeader
-          onOpenWallet={() => setActiveTab('wallet')}
-          onOpenVehicles={() => setActiveTab('profile')}
-          onOpenAuth={() => setShowAuthModal(true)}
-          onOpenQRScanner={() => setShowQRScanner(true)}
+          onOpenWallet={() => {
+            if (isGuest || !isAuthenticated) {
+              setShowGuestAccessModal(true);
+              return;
+            }
+            setActiveTab('wallet');
+          }}
+          onOpenAuth={handleOpenAuth}
+          onOpenQRScanner={() => {
+            if (isGuest || !isAuthenticated) {
+              setShowGuestAccessModal(true);
+              return;
+            }
+            setShowQRScanner(true);
+          }}
           onSwitchPortal={onSwitchPortal}
         />
       </div>
@@ -84,21 +120,21 @@ export const DriverApp: React.FC<DriverAppProps> = ({ onSwitchPortal }) => {
           <div className="w-full h-full flex-1 overflow-hidden">
             <MapDiscoveryView
               onSelectLocationDetail={(loc) => setSelectedDetailLocation(loc)}
-              onInitiateBooking={(loc) => handleStartBooking(loc)}
+              onInitiateBooking={handleInitiateBooking}
             />
           </div>
         ) : (
           <div className="w-full h-full flex-1 overflow-y-auto no-scrollbar pb-6">
-            {activeTab === 'active' && (
+            {activeTab === 'active' && isAuthenticated && !isGuest && (
               <ActiveParkingView
                 onSessionFinished={() => {
                   setActiveTab('history');
                 }}
               />
             )}
-            {activeTab === 'wallet' && <WalletView />}
-            {activeTab === 'history' && <ParkingHistoryView />}
-            {activeTab === 'profile' && <UserProfileView onSwitchPortal={onSwitchPortal} />}
+            {activeTab === 'wallet' && isAuthenticated && !isGuest && <WalletView />}
+            {activeTab === 'history' && isAuthenticated && !isGuest && <ParkingHistoryView />}
+            {activeTab === 'profile' && isAuthenticated && !isGuest && <UserProfileView onSwitchPortal={onSwitchPortal} />}
           </div>
         )}
       </main>
@@ -168,7 +204,7 @@ export const DriverApp: React.FC<DriverAppProps> = ({ onSwitchPortal }) => {
 
       {/* Sticky Bottom Navigation Bar (5 tabs) */}
       <div className="flex-shrink-0 z-20">
-        <BottomNav activeTab={activeTab} onSelectTab={(tab) => setActiveTab(tab)} />
+        <BottomNav activeTab={activeTab} onSelectTab={handleSelectTab} />
       </div>
 
       {/* Modals */}
@@ -176,19 +212,19 @@ export const DriverApp: React.FC<DriverAppProps> = ({ onSwitchPortal }) => {
         location={selectedDetailLocation}
         isOpen={Boolean(selectedDetailLocation)}
         onClose={() => setSelectedDetailLocation(null)}
-        onProceedToBooking={(loc) => handleStartBooking(loc)}
+        onProceedToBooking={handleInitiateBooking}
       />
 
       <BookingCheckoutModal
         location={checkoutLocation}
-        isOpen={Boolean(checkoutLocation)}
+        isOpen={Boolean(checkoutLocation) && isAuthenticated && !isGuest}
         onClose={() => setCheckoutLocation(null)}
         onSuccess={handleBookingSuccess}
       />
 
       <BookingConfirmedModal
         booking={justConfirmedBooking}
-        isOpen={Boolean(justConfirmedBooking)}
+        isOpen={Boolean(justConfirmedBooking) && isAuthenticated && !isGuest}
         onClose={() => setJustConfirmedBooking(null)}
         onNavigateToActive={() => {
           setJustConfirmedBooking(null);
@@ -203,12 +239,21 @@ export const DriverApp: React.FC<DriverAppProps> = ({ onSwitchPortal }) => {
         }}
       />
 
-      <OnboardingModal isOpen={showOnboarding} onComplete={handleOnboardingComplete} />
+      <OnboardingModal
+        isOpen={showOnboarding && !isGuest}
+        onComplete={handleOnboardingComplete}
+      />
 
       <AuthPage isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
 
+      <GuestAccessModal
+        isOpen={showGuestAccessModal}
+        onSignIn={handleOpenAuth}
+        onContinue={() => setShowGuestAccessModal(false)}
+      />
+
       <QRScannerModal
-        isOpen={showQRScanner}
+        isOpen={showQRScanner && isAuthenticated && !isGuest}
         onClose={() => setShowQRScanner(false)}
         initialBooking={activeBooking}
       />

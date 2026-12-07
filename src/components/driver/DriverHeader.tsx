@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
-import { Wallet, Moon, Sun, Car, QrCode, Camera, LogOut } from 'lucide-react';
+import { Wallet, Moon, Sun, QrCode, Camera, LogOut } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
-import { LanguageSelector } from '../common/LanguageSelector';
 import { CameraLiveModal } from '../common/CameraLiveModal';
-import { getLocalizedUserName, getLocalizedLocationName } from '../../utils/translations';
+import { getLocalizedUserName } from '../../utils/translations';
 
 interface DriverHeaderProps {
   onOpenWallet: () => void;
-  onOpenVehicles: () => void;
   onOpenAuth: () => void;
   onOpenQRScanner?: () => void;
   onSwitchPortal?: () => void;
@@ -15,16 +13,21 @@ interface DriverHeaderProps {
 
 export const DriverHeader: React.FC<DriverHeaderProps> = ({
   onOpenWallet,
-  onOpenVehicles,
   onOpenAuth,
   onOpenQRScanner,
   onSwitchPortal,
 }) => {
-  const { user, isAuthenticated, selectedVehicle, activeBooking, language, toggleDarkMode, cameraState } = useParking();
+  const {
+    user,
+    isAuthenticated,
+    isGuest,
+    language,
+    toggleDarkMode,
+    cameraState,
+  } = useParking();
   const [showCameraModal, setShowCameraModal] = useState(false);
 
   const localizedUserName = getLocalizedUserName(user.name, language);
-  const localizedLocation = getLocalizedLocationName('Srinivas Institute of Technology', language);
 
   return (
     <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#1E293B]/95 backdrop-blur-md text-[#0B1F3A] dark:text-[#F1F5F9] px-3 py-2.5 border-b border-[#DDE5EC] dark:border-[#334155] shadow-sm select-none flex-shrink-0">
@@ -47,9 +50,16 @@ export const DriverHeader: React.FC<DriverHeaderProps> = ({
                 SIT
               </span>
             </div>
-            <p className="text-[10.5px] text-[#5B6B7C] dark:text-[#94A3B8] leading-none mt-0.5 whitespace-nowrap">
-              Campus Parking
-            </p>
+            <div className="flex items-center gap-1 mt-0.5">
+              <p className="text-[10.5px] text-[#5B6B7C] dark:text-[#94A3B8] leading-none whitespace-nowrap">
+                Campus Parking
+              </p>
+              {isGuest && (
+                <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-[#F5A524]/15 text-[#B45309] dark:text-[#F5A524] border border-[#F5A524]/30 whitespace-nowrap">
+                  Guest Mode
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -75,7 +85,7 @@ export const DriverHeader: React.FC<DriverHeaderProps> = ({
           </button>
 
           {/* Quick QR Pass Button */}
-          {onOpenQRScanner && (
+          {onOpenQRScanner && !isGuest && (
             <button
               type="button"
               onClick={onOpenQRScanner}
@@ -87,14 +97,16 @@ export const DriverHeader: React.FC<DriverHeaderProps> = ({
           )}
 
           {/* Wallet Balance Chip */}
-          <button
-            onClick={onOpenWallet}
-            className="flex items-center gap-1 px-2 py-1.5 min-h-[34px] rounded-[10px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155] text-[11.5px] font-semibold text-[#0B1F3A] dark:text-[#F1F5F9] hover:border-[#0E9F8E] transition-colors"
-            title="Wallet Balance"
-          >
-            <Wallet className="w-3.5 h-3.5 text-[#0E9F8E] dark:text-[#14B8A6]" />
-            <span>₹{user.walletBalance}</span>
-          </button>
+          {!isGuest && (
+            <button
+              onClick={onOpenWallet}
+              className="flex items-center gap-1 px-2 py-1.5 min-h-[34px] rounded-[10px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155] text-[11.5px] font-semibold text-[#0B1F3A] dark:text-[#F1F5F9] hover:border-[#0E9F8E] transition-colors"
+              title="Wallet Balance"
+            >
+              <Wallet className="w-3.5 h-3.5 text-[#0E9F8E] dark:text-[#14B8A6]" />
+              <span>₹{user.walletBalance}</span>
+            </button>
+          )}
 
           {/* Dark Mode Toggle */}
           <button
@@ -109,10 +121,14 @@ export const DriverHeader: React.FC<DriverHeaderProps> = ({
           {/* User Avatar / Account Pill */}
           <button
             onClick={onOpenAuth}
-            className="w-[34px] h-[34px] rounded-[10px] bg-[#0E9F8E] text-white hover:bg-[#0B7F72] dark:bg-[#14B8A6] dark:hover:bg-[#0D9488] flex items-center justify-center text-[12px] font-bold transition-colors shadow-sm"
+            className={`h-[34px] rounded-[10px] bg-[#0E9F8E] text-white hover:bg-[#0B7F72] dark:bg-[#14B8A6] dark:hover:bg-[#0D9488] flex items-center justify-center text-[12px] font-bold transition-colors shadow-sm ${
+              isGuest ? 'min-w-[58px] px-2' : 'w-[34px]'
+            }`}
             title={isAuthenticated ? `Logged in as ${localizedUserName}` : 'Sign in to VisionPark'}
           >
-            {isAuthenticated ? (
+            {isGuest ? (
+              'Sign In'
+            ) : isAuthenticated ? (
               (localizedUserName[0] || user.name[0] || 'U').toUpperCase()
             ) : (
               'In'

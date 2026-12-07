@@ -26,7 +26,7 @@ interface CameraLiveModalProps {
 }
 
 export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClose }) => {
-  const { cameraState, updateCameraUrl, refreshCameraFeed, testCameraUrl } = useParking();
+  const { cameraState, isGuest, updateCameraUrl, refreshCameraFeed, testCameraUrl } = useParking();
 
   const [inputUrl, setInputUrl] = useState(cameraState.url);
   const [testing, setTesting] = useState(false);
@@ -122,7 +122,14 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
                 <span>Car Slots</span>
               </div>
               <div className="text-base font-bold text-[#F1F5F9]">
-                {cameraState.carOccupied} <span className="text-[10px] font-normal text-[#94A3B8]">/ {cameraState.carTotal} occ</span>
+                {cameraState.connected && cameraState.carTotal > 0
+                  ? `${Math.max(0, cameraState.carTotal - cameraState.carOccupied)} available`
+                  : 'Unavailable'}
+                {cameraState.connected && cameraState.carTotal > 0 && (
+                  <span className="text-[10px] font-normal text-[#94A3B8]">
+                    {' '}· {cameraState.carOccupied}/{cameraState.carTotal} occupied
+                  </span>
+                )}
               </div>
             </div>
 
@@ -132,7 +139,14 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
                 <span>Bike Slots</span>
               </div>
               <div className="text-base font-bold text-[#F1F5F9]">
-                {cameraState.bikeOccupied} <span className="text-[10px] font-normal text-[#94A3B8]">/ {cameraState.bikeTotal} occ</span>
+                {cameraState.connected && cameraState.bikeTotal > 0
+                  ? `${Math.max(0, cameraState.bikeTotal - cameraState.bikeOccupied)} available`
+                  : 'Unavailable'}
+                {cameraState.connected && cameraState.bikeTotal > 0 && (
+                  <span className="text-[10px] font-normal text-[#94A3B8]">
+                    {' '}· {cameraState.bikeOccupied}/{cameraState.bikeTotal} occupied
+                  </span>
+                )}
               </div>
             </div>
 
@@ -142,7 +156,9 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
                 <span>Latency</span>
               </div>
               <div className="text-base font-bold text-[#22C55E]">
-                {cameraState.latencyMs ?? 14} <span className="text-[10px] font-normal text-[#94A3B8]">ms</span>
+                {cameraState.latencyMs ?? 'N/A'} {cameraState.latencyMs !== undefined && (
+                  <span className="text-[10px] font-normal text-[#94A3B8]">ms</span>
+                )}
               </div>
             </div>
 
@@ -157,7 +173,8 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
             </div>
           </div>
 
-          {/* Connection URL Switcher */}
+          {/* Camera endpoint controls are only available outside Guest Mode. */}
+          {!isGuest && (
           <div className="p-3 rounded-[12px] bg-[#0F172A] border border-[#334155] space-y-2">
             <label className="block text-[11px] font-semibold text-[#94A3B8] uppercase tracking-wider">
               Camera Server Link / Endpoint
@@ -257,6 +274,7 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
               </div>
             )}
           </div>
+          )}
 
           {/* Live Slots Matrix (10 Slots in 2 Rows of 5) */}
           <div className="p-3 rounded-[12px] bg-[#0F172A] border border-[#334155] space-y-2">
@@ -269,7 +287,7 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
               </span>
             </div>
 
-            {!cameraState.connected && cameraState.slots.length === 0 ? (
+            {!cameraState.connected || cameraState.slots.filter((slot) => slot.kind === 'car').length === 0 ? (
               <div className="p-3 rounded-[10px] bg-[#EF4444]/10 border border-[#EF4444]/30 text-[#EF4444] text-[11px] text-center">
                 Camera feed unavailable. Verify Flask server (port 5000) &amp; Cloudflare tunnel are active.
               </div>
@@ -301,7 +319,7 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
                           {isOcc ? 'FULL' : 'FREE'}
                         </div>
                         <div className="text-[7.5px] font-mono truncate text-[#94A3B8]">
-                          {slot.plate || (isOcc ? 'Detect' : 'Empty')}
+                          {isGuest ? (isOcc ? 'OCCUPIED' : 'AVAILABLE') : slot.plate || (isOcc ? 'Detect' : 'Empty')}
                         </div>
                       </div>
                     );
@@ -314,15 +332,21 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
         {/* Modal Footer */}
         <div className="p-3 border-t border-[#334155] bg-[#0F172A] flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-[11px] text-[#94A3B8] truncate">
-            <span>Flask:</span>
-            <a
-              href="http://127.0.0.1:5000"
-              target="_blank"
-              rel="noreferrer"
-              className="text-[#F5A524] hover:underline flex items-center gap-0.5 font-mono"
-            >
-              127.0.0.1:5000 <ExternalLink className="w-2.5 h-2.5" />
-            </a>
+            {isGuest ? (
+              <span>Live camera data via secure backend gateway</span>
+            ) : (
+              <>
+                <span>Flask:</span>
+                <a
+                  href="http://127.0.0.1:5000"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[#F5A524] hover:underline flex items-center gap-0.5 font-mono"
+                >
+                  127.0.0.1:5000 <ExternalLink className="w-2.5 h-2.5" />
+                </a>
+              </>
+            )}
           </div>
 
           <button

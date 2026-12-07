@@ -13,7 +13,7 @@ import {
 import confetti from 'canvas-confetti';
 import { useParking } from '../../context/ParkingContext';
 import { SignUpData } from '../../types';
-import { OAuthProviderModal } from './OAuthProviderModal';
+import { DemoGoogleAccount, OAuthProviderModal } from './OAuthProviderModal';
 import { requestDriverOtp, verifyDriverOtp } from '../../utils/apiClient';
 
 interface AuthPageProps {
@@ -33,7 +33,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   initialMode = 'signin',
   isPage = false,
 }) => {
-  const { loginUser, signupUser } = useParking();
+  const { loginUser, loginDemoUser, signupUser } = useParking();
 
   const [mode, setMode] = useState<'signin' | 'signup'>(initialMode);
 
@@ -277,6 +277,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const handleFinish = () => {
     if (onSuccess) onSuccess();
     else if (onClose) onClose();
+  };
+
+  const handleDemoGoogleLogin = (account: DemoGoogleAccount) => {
+    loginDemoUser(account.name, account.email);
+    setOauthProvider(null);
+    handleFinish();
   };
 
   const handleResendOtp = async (forSignup = false) => {
@@ -802,6 +808,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           provider={oauthProvider}
           isOpen={Boolean(oauthProvider)}
           onClose={() => setOauthProvider(null)}
+          onSelectDemoAccount={handleDemoGoogleLogin}
         />
       </div>
     );
@@ -827,6 +834,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         provider={oauthProvider}
         isOpen={Boolean(oauthProvider)}
         onClose={() => setOauthProvider(null)}
+        onSelectDemoAccount={handleDemoGoogleLogin}
       />
     </>
   );

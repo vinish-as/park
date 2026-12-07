@@ -35,9 +35,11 @@ import {
   fetchMongoSlots,
   updateMongoSlot,
   getMongoStatus,
+  MongoSlotData,
   MongoStatusResponse,
 } from '../utils/mongoService';
 import {
+  CameraSlotItem,
   CameraTelemetryState,
   fetchCameraStatus,
   getCameraUrl,
@@ -61,6 +63,9 @@ interface ParkingContextType {
   gateLogs: GateLog[];
   user: UserProfile;
   isAuthenticated: boolean;
+  isGuest: boolean;
+  startGuestSession: () => void;
+  endGuestSession: () => void;
   pricingConfig: FacilityPricingConfig;
   activeLocation: ParkingLocation;
   selectedLocationId: string;
@@ -79,6 +84,7 @@ interface ParkingContextType {
   setSelectedLocationId: (id: string) => void;
   setSelectedVehicleId: (id: string) => void;
   loginUser: (phone: string) => Promise<boolean>;
+  loginDemoUser: (name: string, email: string) => void;
   signupUser: (data: SignUpData) => Promise<UserProfile | null>;
   logoutUser: () => void;
   loginAdmin: (admin: BackendAdminProfile) => Promise<boolean>;
@@ -121,6 +127,7 @@ interface ParkingContextType {
   syncMongoSlot: (slotNumber: number, status: 'available' | 'occupied' | 'reserved', currentPlate?: string) => Promise<boolean>;
   // Live Python AI Camera Integration (http://127.0.0.1:5000 / http://10.75.109.66:5000)
   cameraState: CameraTelemetryState;
+  liveMongoSlots: MongoSlotData[];
   updateCameraUrl: (url: string) => void;
   refreshCameraFeed: () => Promise<void>;
   testCameraUrl: (url: string) => Promise<{ success: boolean; message: string }>;
@@ -264,6 +271,10 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   });
 
   const [currentAdmin, setCurrentAdmin] = useState<AdminUser | null>(null);
+  const [isGuest, setIsGuest] = useState(false);
+  const guestSessionRef = useRef(false);
+  const demoSessionRef = useRef(false);
+  const syncSenderIdRef = useRef<string | null>(null);
   const initialUserRef = useRef(user);
   const initialAdminUsersRef = useRef(adminUsers);
 
@@ -280,15 +291,16 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // MongoDB Atlas Live Synchronization State for Slots 1, 2, 3, 4
   const [mongoStatus, setMongoStatus] = useState<MongoStatusResponse | null>(null);
   const [isMongoConnected, setIsMongoConnected] = useState<boolean>(false);
+  const [liveMongoSlots, setLiveMongoSlots] = useState<MongoSlotData[]>([]);
 
   // Live Python Camera AI Telemetry State (http://127.0.0.1:5000 / http://10.75.109.66:5000)
   const [cameraState, setCameraState] = useState<CameraTelemetryState>({
     connected: false,
     url: getCameraUrl(),
     carOccupied: 0,
-    carTotal: 10,
+    carTotal: 0,
     bikeOccupied: 0,
-    bikeTotal: 10,
+    bikeTotal: 0,
     slots: [],
     lastUpdated: null,
   });
@@ -302,7 +314,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     let isMounted = true;
 
     void verifyBackendSession().then((session) => {
-      if (!isMounted) return;
+      if (!isMounted || guestSessionRef.current || demoSessionRef.current) return;
       if (!session.authenticated || session.isAdmin || session.role !== 'driver' || !session.phone) {
         clearDriverSession();
         setUser((previous) => ({ ...previous, isAuthenticated: false }));
@@ -341,7 +353,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
 
     void verifyBackendSession(true).then((session) => {
-      if (!isMounted) return;
+      if (!isMounted || guestSessionRef.current) return;
       if (
         !session.authenticated ||
         !session.isAdmin ||
@@ -412,9 +424,11 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
         // Synthetic local_fallback data must never overwrite live camera occupancy or slot states
         if (!res.success || !isLiveMongo || !res.slots || res.slots.length === 0) {
+          setLiveMongoSlots([]);
           return;
         }
 
+        setLiveMongoSlots(res.slots);
         setLocations((prevLocations) => {
           return prevLocations.map((loc) => {
             if (loc.id !== 'loc-sit') return loc;
@@ -452,7 +466,13 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
                       return slot;
                     }
                   } else {
-                    newStatus = isDbOccupied ? 'occupied' : isDbReserved ? 'reserved' : 'available';
+                    newStatus = dbSlot.status === 'unknown'
+                      ? 'maintenance'
+                      : isDbOccupied
+                      ? 'occupied'
+                      : isDbReserved
+                      ? 'reserved'
+                      : 'available';
                   }
 
                   const nextPlate =
@@ -496,9 +516,9 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     // Initial immediate fetch
     syncWithMongoCluster();
     getMongoStatus().then((s) => {
-      if (isMounted && s) {
+      if (isMounted) {
         setMongoStatus(s);
-        setIsMongoConnected(s.connected);
+        setIsMongoConnected(Boolean(s?.connected));
       }
     });
 
@@ -508,7 +528,10 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
       cameraPollInFlightRef.current = true;
 
       try {
-        const camRes = await fetchCameraStatus();
+        const camRes = await fetchCameraStatus(undefined, {
+          forceBackendGateway: isGuest,
+          includeAdminAuth: isAdminAuthenticated && !isGuest,
+        });
         if (!isMounted) return;
 
         if (camRes.success && camRes.data) {
@@ -518,9 +541,9 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
             connected: true,
             url: getCameraUrl(),
             carOccupied: car?.occupied ?? 0,
-            carTotal: car?.total ?? 10,
+            carTotal: car?.total ?? 0,
             bikeOccupied: bike?.occupied ?? 0,
-            bikeTotal: bike?.total ?? 10,
+            bikeTotal: bike?.total ?? 0,
             slots: slots || [],
             lastUpdated: new Date().toLocaleTimeString(),
             latencyMs: camRes.latencyMs,
@@ -638,9 +661,9 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const cameraInterval = setInterval(syncCameraAI, 1500);
     const statusInterval = setInterval(() => {
       getMongoStatus().then((s) => {
-        if (isMounted && s) {
+        if (isMounted) {
           setMongoStatus(s);
-          setIsMongoConnected(s.connected);
+          setIsMongoConnected(Boolean(s?.connected));
         }
       });
     }, 4000);
@@ -651,15 +674,19 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
       clearInterval(cameraInterval);
       clearInterval(statusInterval);
     };
-  }, []);
+  }, [isAdminAuthenticated, isGuest]);
 
   // Broadcast channel for instantaneous multi-tab sync
   useEffect(() => {
     let channel: BroadcastChannel | null = null;
+    syncSenderIdRef.current = `${Date.now()}-${Math.random()}`;
     try {
       channel = new BroadcastChannel('visionpark_sync_channel');
       channel.onmessage = (event) => {
-        if (event.data?.type === 'SYNC_STATE') {
+        if (
+          event.data?.type === 'SYNC_STATE' &&
+          event.data.sourceId !== syncSenderIdRef.current
+        ) {
           if (event.data.locations) setLocations(event.data.locations);
           if (event.data.bookings) setBookings(event.data.bookings);
           if (event.data.gateLogs) setGateLogs(event.data.gateLogs);
@@ -686,7 +713,11 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const broadcastSync = useCallback((patch: Record<string, unknown>) => {
     try {
       const channel = new BroadcastChannel('visionpark_sync_channel');
-      channel.postMessage({ type: 'SYNC_STATE', ...patch });
+      channel.postMessage({
+        type: 'SYNC_STATE',
+        ...patch,
+        sourceId: syncSenderIdRef.current,
+      });
       channel.close();
     } catch {
       // Ignore
@@ -736,12 +767,20 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const activeLocation = locations.find((l) => l.id === selectedLocationId) || locations[0];
   const selectedVehicle = user.vehicles.find((v) => v.id === selectedVehicleId) || user.vehicles[0] || null;
+  const hasDriverSession = () => Boolean(user.isAuthenticated && !isGuest);
+  const hasAdminSession = () => Boolean(isAdminAuthenticated && !isGuest);
 
-  // Active booking for the user
-  const activeBooking = bookings.find((b) => b.status === 'active' || b.status === 'confirmed') || null;
+  // Active bookings are private and only exist in the driver view after verification.
+  const activeBooking = hasDriverSession()
+    ? bookings.find((b) => b.status === 'active' || b.status === 'confirmed') || null
+    : null;
 
   // Driver tab state
-  const [driverTab, setDriverTab] = useState<'explore' | 'active' | 'wallet' | 'history' | 'profile'>('explore');
+  const [driverTab, setDriverTabState] = useState<'explore' | 'active' | 'wallet' | 'history' | 'profile'>('explore');
+  const setDriverTab = (tab: 'explore' | 'active' | 'wallet' | 'history' | 'profile') => {
+    if (isGuest && tab !== 'explore') return;
+    setDriverTabState(tab);
+  };
   const [activeParkingModal, setActiveParkingModal] = useState<ActiveParkingModalType>(null);
 
   // Translations
@@ -766,6 +805,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Pay Overstay Fine (Release vehicle)
   const payOverstayFine = useCallback(
     (bookingId: string, paymentMethod: 'upi' | 'card' | 'wallet' = 'upi'): boolean => {
+      if (!user.isAuthenticated || isGuest) return false;
       const booking = bookings.find((b) => b.id === bookingId);
       if (!booking) return false;
 
@@ -808,11 +848,12 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
       broadcastSync({ bookings: updatedBookings });
       return true;
     },
-    [bookings, calculateOverstayFine, user.walletBalance, broadcastSync]
+    [bookings, calculateOverstayFine, user.walletBalance, broadcastSync, isGuest, user.isAuthenticated]
   );
 
   // Global continuous background timer monitor for 5-minute alert, overstay audio & Web Notifications
   useEffect(() => {
+    if (!user.isAuthenticated || isGuest) return;
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission().catch(() => {});
     }
@@ -833,7 +874,8 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
           playFiveMinuteWarningSound();
 
           // Send Twilio SMS alert
-          const phone = user?.phone || '+918765432100';
+          const phone = user.phone;
+          if (!phone) return;
           const endFormatted = new Date(endEpoch).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           const msg = `⚠️ SmartPark Alert: Your parking session at Srinivas Institute (Slot ${activeBooking.slotNumber}) will expire in 5 minutes (at ${endFormatted})! Please extend your booking or proceed to exit bay.`;
           
@@ -873,7 +915,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }, 2000);
 
     return () => clearInterval(timer);
-  }, [activeBooking, user?.phone]);
+  }, [activeBooking, user.phone, user.isAuthenticated, isGuest]);
 
   // Create Booking
   const createBooking = (
@@ -883,6 +925,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     durationHours: number,
     paymentMethod: 'upi' | 'card' | 'wallet'
   ): Booking | null => {
+    if (!hasDriverSession()) return null;
     const loc = locations.find((l) => l.id === locationId);
     if (!loc) return null;
 
@@ -1026,6 +1069,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     additionalMinutes: number,
     paymentMethod: 'upi' | 'card' | 'wallet' = 'upi'
   ): boolean => {
+    if (!hasDriverSession()) return false;
     const booking = bookings.find((b) => b.id === bookingId);
     if (!booking) return false;
 
@@ -1099,6 +1143,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Complete Booking (Exit)
   const completeBooking = (bookingId: string) => {
+    if (!hasDriverSession()) return;
     const booking = bookings.find((b) => b.id === bookingId);
     if (!booking) return;
 
@@ -1184,6 +1229,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Cancel Booking
   const cancelBooking = (bookingId: string) => {
+    if (!hasDriverSession()) return;
     const booking = bookings.find((b) => b.id === bookingId);
     if (!booking) return;
 
@@ -1225,6 +1271,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Rate Booking
   const rateBooking = (bookingId: string, rating: number, review: string) => {
+    if (!hasDriverSession()) return;
     const updatedBookings = bookings.map((b) => {
       if (b.id !== bookingId) return b;
       return { ...b, rating, review };
@@ -1235,6 +1282,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Add Vehicle
   const addVehicle = (vehicleData: Omit<Vehicle, 'id'>) => {
+    if (!hasDriverSession()) return;
     const newVehicle: Vehicle = {
       ...vehicleData,
       id: `veh-${Date.now()}`,
@@ -1249,6 +1297,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Remove Vehicle
   const removeVehicle = (id: string) => {
+    if (!hasDriverSession()) return;
     if (user.vehicles.length <= 1) {
       alert('You must have at least one vehicle registered.');
       return;
@@ -1264,6 +1313,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Top up wallet
   const topUpWallet = (amount: number) => {
+    if (!hasDriverSession() || !Number.isFinite(amount) || amount <= 0) return;
     const updatedUser = { ...user, walletBalance: user.walletBalance + amount };
     setUser(updatedUser);
     broadcastSync({ user: updatedUser });
@@ -1271,6 +1321,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Add Dynamic Vehicle Type
   const addVehicleType = (newType: string): boolean => {
+    if (!hasDriverSession()) return false;
     const cleaned = newType.toLowerCase().trim().replace(/\s+/g, '_');
     if (!cleaned) return false;
     if (vehicleTypes.includes(cleaned)) return false;
@@ -1283,6 +1334,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Remove Dynamic Vehicle Type
   const removeVehicleType = (typeToRemove: string): boolean => {
+    if (!hasDriverSession()) return false;
     const cleaned = typeToRemove.toLowerCase().trim();
     if (vehicleTypes.length <= 1) {
       alert('At least one vehicle type must remain configured.');
@@ -1296,6 +1348,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Reset Vehicle Types to Default
   const resetVehicleTypes = () => {
+    if (!hasDriverSession()) return;
     setVehicleTypes(DEFAULT_VEHICLE_TYPES);
     localStorage.removeItem(STORAGE_KEYS.VEHICLE_TYPES);
     broadcastSync({ vehicleTypes: DEFAULT_VEHICLE_TYPES });
@@ -1303,6 +1356,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Toggle slot status from admin / tester
   const toggleSlotStatus = (locationId: string, floorId: string, slotId: string, newStatus: SlotStatus) => {
+    if (!isAdminAuthenticated || isGuest) return;
     // If updating Slot 1, 2, 3, or 4 of SIT Campus, also sync to MongoDB database!
     if (locationId === 'loc-sit') {
       const match = slotId.match(/^sit-s([1-4])$/);
@@ -1352,6 +1406,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     status: 'available' | 'occupied' | 'reserved',
     currentPlate?: string
   ): Promise<boolean> => {
+    if (!hasAdminSession()) return false;
     if (slotNumber < 1 || slotNumber > 4) return false;
     try {
       const res = await updateMongoSlot(slotNumber, status, currentPlate);
@@ -1387,6 +1442,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Pricing config
   const updatePricingConfig = (configUpdates: Partial<FacilityPricingConfig>) => {
+    if (!isAdminAuthenticated || isGuest) return;
     const updated = { ...pricingConfig, ...configUpdates };
     setPricingConfig(updated);
     broadcastSync({ pricingConfig: updated });
@@ -1394,6 +1450,9 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Process Gate Scan (ANPR Plate or QR Code)
   const processGateScan = (query: string, type: 'entry' | 'exit') => {
+    if (!hasDriverSession() && !hasAdminSession()) {
+      return { success: false, message: 'Sign in to use gate scanning.' };
+    }
     const cleanQuery = query.trim().toUpperCase().replace(/[\s-]/g, '');
     const now = new Date();
 
@@ -1503,6 +1562,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Trigger Gate Override
   const triggerGateOverride = (type: 'entry' | 'exit') => {
+    if (!hasAdminSession()) return;
     playGateSuccessSound();
     setIsGateOpen(true);
     setGateStatusText(`Gate MANUAL OVERRIDE — ${type.toUpperCase()} Gate Opened by Operator`);
@@ -1546,6 +1606,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Complete driver sign-in only when the backend confirms the verified phone session.
   const loginUser = async (phone: string): Promise<boolean> => {
+    demoSessionRef.current = false;
     const session = await verifyBackendSession();
     if (
       !session.authenticated ||
@@ -1560,6 +1621,8 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
 
     const verifiedDigits = phoneDigits(session.phone);
+    guestSessionRef.current = false;
+    setIsGuest(false);
     const localProfile =
       phoneDigits(user.phone) === verifiedDigits
         ? user
@@ -1592,8 +1655,42 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return true;
   };
 
+  const loginDemoUser = (name: string, email: string) => {
+    demoSessionRef.current = true;
+    guestSessionRef.current = false;
+    setIsGuest(false);
+    const demoUser: UserProfile = {
+      ...INITIAL_USER,
+      id: `google:${email}`,
+      name,
+      phone: '',
+      email,
+      walletBalance: 500,
+      vehicles: [
+        {
+          id: `google-vehicle:${email}`,
+          plateNumber: 'KA 19 AB 2024',
+          nickname: 'Silver hatchback',
+          type: 'car',
+          isEV: false,
+          isDefault: true,
+        },
+      ],
+      memberSince: 'Oct 2025',
+      aadhaarNumber: undefined,
+      isAadhaarVerified: false,
+      aadhaarVerifiedName: undefined,
+      authProvider: 'google',
+      isAuthenticated: true,
+    };
+    setUser(demoUser);
+    setSelectedVehicleId(demoUser.vehicles[0].id);
+    broadcastSync({ user: demoUser });
+  };
+
   // Sign up only after the backend has verified the submitted phone number.
   const signupUser = async (data: SignUpData): Promise<UserProfile | null> => {
+    demoSessionRef.current = false;
     const session = await verifyBackendSession();
     if (
       !session.authenticated ||
@@ -1615,6 +1712,8 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
       isDefault: true,
     };
 
+    guestSessionRef.current = false;
+    setIsGuest(false);
     const newUser: UserProfile = {
       id: `usr-${Date.now()}`,
       name: data.name.trim(),
@@ -1637,6 +1736,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Update user phone number
   const updateUserPhone = (newPhone: string) => {
+    if (!hasDriverSession()) return;
     const cleaned = newPhone.trim();
     const updatedUser: UserProfile = {
       ...user,
@@ -1649,10 +1749,32 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Logout user
   const logoutUser = () => {
+    demoSessionRef.current = false;
+    guestSessionRef.current = false;
+    setIsGuest(false);
     clearDriverSession();
     const loggedOutUser: UserProfile = { ...user, isAuthenticated: false };
     setUser(loggedOutUser);
     broadcastSync({ user: loggedOutUser });
+  };
+
+  const startGuestSession = () => {
+    demoSessionRef.current = false;
+    guestSessionRef.current = true;
+    clearDriverSession();
+    clearAdminSession();
+    localStorage.removeItem(STORAGE_KEYS.CURRENT_ADMIN);
+    setIsGuest(true);
+    setUser((previous) => ({ ...previous, isAuthenticated: false }));
+    setCurrentAdmin(null);
+    setDriverTabState('explore');
+    setActiveParkingModal(null);
+  };
+
+  const endGuestSession = () => {
+    guestSessionRef.current = false;
+    setIsGuest(false);
+    setDriverTabState('explore');
   };
 
   // Complete administrator sign-in only after the backend verifies the 2FA-issued token.
@@ -1670,6 +1792,8 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
 
       const existing = adminUsers.find((candidate) => candidate.id === admin.id);
+      guestSessionRef.current = false;
+      setIsGuest(false);
       const authenticatedAdmin = withoutAdminPassword({
         ...(existing || {
           id: admin.id,
@@ -1753,6 +1877,8 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Admin Logout
   const logoutAdmin = useCallback(() => {
+    guestSessionRef.current = false;
+    setIsGuest(false);
     clearAdminSession();
     setCurrentAdmin(null);
     localStorage.removeItem(STORAGE_KEYS.CURRENT_ADMIN);
@@ -1762,6 +1888,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Master Admin: Approve Admin Request
   const approveAdminRequest = useCallback(
     (adminId: string, reviewedBy: string = currentAdmin?.name || 'Prof. K. R. Shetty') => {
+      if (!isAdminAuthenticated || isGuest) return;
       setAdminUsers((prev) => {
         const updated = prev.map((a) => {
           if (a.id === adminId) {
@@ -1806,12 +1933,13 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         });
       } catch {}
     },
-    [currentAdmin, broadcastSync]
+    [currentAdmin, broadcastSync, isGuest, isAdminAuthenticated]
   );
 
   // Master Admin: Reject Admin Request
   const rejectAdminRequest = useCallback(
     (adminId: string, reviewedBy: string = currentAdmin?.name || 'Prof. K. R. Shetty') => {
+      if (!isAdminAuthenticated || isGuest) return;
       setAdminUsers((prev) => {
         const updated = prev.map((a) => {
           if (a.id === adminId) {
@@ -1844,7 +1972,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         return updated;
       });
     },
-    [currentAdmin, broadcastSync]
+    [currentAdmin, broadcastSync, isGuest, isAdminAuthenticated]
   );
 
   // Master Admin: Revoke Access
@@ -1857,6 +1985,9 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Reset to defaults
   const resetToDefaults = () => {
+    if (!hasDriverSession() && !hasAdminSession()) return;
+    guestSessionRef.current = false;
+    setIsGuest(false);
     clearDriverSession();
     clearAdminSession();
     localStorage.clear();
@@ -1870,27 +2001,112 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setCurrentAdmin(null);
   };
 
+  const exposedLocations = isGuest
+    ? locations.map((location) => ({
+        ...location,
+        floors: location.floors.map((floor) => ({
+          ...floor,
+          slots: floor.slots.map((slot) => {
+            const match = slot.id.match(/^sit-([sb])(\d+)$/);
+            const cameraSlot: CameraSlotItem | undefined =
+              location.id === 'loc-sit' && cameraState.connected && match
+                ? cameraState.slots.find(
+                    (item) =>
+                      item.kind === (match[1] === 'b' ? 'bike' : 'car') &&
+                      item.id === Number(match[2])
+                  )
+                : undefined;
+            const mongoSlot =
+              match?.[1] === 's'
+                ? liveMongoSlots.find((item) => item.slotNumber === Number(match[2]))
+                : undefined;
+            const status: SlotStatus =
+              cameraSlot?.status === 'OCCUPIED'
+                ? 'occupied'
+                : cameraSlot?.status === 'EMPTY'
+                ? mongoSlot?.status === 'reserved'
+                  ? 'reserved'
+                  : 'available'
+                : mongoSlot?.status === 'reserved'
+                ? 'reserved'
+                : 'maintenance';
+
+            return {
+              ...slot,
+              status,
+              currentPlate: undefined,
+              bookedByBookingId: undefined,
+              occupiedSince: undefined,
+            };
+          }),
+        })),
+      }))
+    : locations;
+  const exposedUser: UserProfile = isGuest
+    ? {
+        ...user,
+        id: '',
+        name: '',
+        phone: '',
+        phoneNumber: undefined,
+        email: '',
+        walletBalance: 0,
+        vehicles: [],
+        isAuthenticated: false,
+        memberSince: undefined,
+        aadhaarNumber: undefined,
+        isAadhaarVerified: false,
+        aadhaarVerifiedName: undefined,
+        authProvider: undefined,
+        avatarUrl: undefined,
+      }
+    : user;
+  const exposedCameraState = isGuest
+    ? {
+        ...cameraState,
+        url: '/api/camera/status',
+        error: cameraState.connected ? null : 'Live camera unavailable.',
+        slots: cameraState.slots.map((slot) => ({ ...slot, plate: null })),
+      }
+    : cameraState;
+  const exposedMongoStatus =
+    isGuest && mongoStatus
+      ? {
+          connected: mongoStatus.connected,
+          slotsManaged: mongoStatus.slotsManaged,
+          timestamp: mongoStatus.timestamp,
+        }
+      : mongoStatus;
+  const exposedMongoSlots = isGuest
+    ? liveMongoSlots.map(({ currentPlate: _currentPlate, ...slot }) => slot)
+    : liveMongoSlots;
+
   return (
     <ParkingContext.Provider
       value={{
-        locations,
-        bookings,
+        locations: exposedLocations,
+        bookings: isGuest ? [] : bookings,
         activeBooking,
-        vehicles: user.vehicles,
-        gateLogs,
-        user,
-        isAuthenticated: Boolean(user.isAuthenticated),
+        vehicles: isGuest ? [] : user.vehicles,
+        gateLogs: isGuest ? [] : gateLogs,
+        user: exposedUser,
+        isAuthenticated: !isGuest && Boolean(user.isAuthenticated),
+        isGuest,
+        startGuestSession,
+        endGuestSession,
         pricingConfig,
-        activeLocation,
+        activeLocation:
+          exposedLocations.find((location) => location.id === selectedLocationId) ||
+          exposedLocations[0],
         selectedLocationId,
-        selectedVehicle,
-        language: user.language,
+        selectedVehicle: isGuest ? null : selectedVehicle,
+        language: exposedUser.language,
         t,
-        isGateOpen,
-        gateStatusText,
-        adminUsers,
-        currentAdmin,
-        isAdminAuthenticated,
+        isGateOpen: isGuest ? false : isGateOpen,
+        gateStatusText: isGuest ? 'Gate status unavailable in Guest Mode.' : gateStatusText,
+        adminUsers: isGuest ? [] : adminUsers,
+        currentAdmin: isGuest ? null : currentAdmin,
+        isAdminAuthenticated: !isGuest && isAdminAuthenticated,
         driverTab,
         setDriverTab,
         activeParkingModal,
@@ -1898,6 +2114,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setSelectedLocationId,
         setSelectedVehicleId,
         loginUser,
+        loginDemoUser,
         signupUser,
         logoutUser,
         loginAdmin,
@@ -1929,25 +2146,30 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         resetVehicleTypes,
         resetToDefaults,
         // MongoDB Atlas
-        mongoStatus,
+        mongoStatus: exposedMongoStatus,
         isMongoConnected,
+        liveMongoSlots: exposedMongoSlots,
         syncMongoSlot,
         // Live Python AI Camera
-        cameraState,
+        cameraState: exposedCameraState,
         updateCameraUrl: (url: string) => {
+          if (isGuest) return;
           persistCameraUrl(url);
           setCameraState((prev) => ({ ...prev, url: getCameraUrl() }));
         },
         refreshCameraFeed: async () => {
-          const res = await fetchCameraStatus();
+          const res = await fetchCameraStatus(undefined, {
+            forceBackendGateway: isGuest,
+            includeAdminAuth: isAdminAuthenticated && !isGuest,
+          });
           if (res.success && res.data) {
             setCameraState({
               connected: true,
               url: getCameraUrl(),
               carOccupied: res.data.car?.occupied ?? 0,
-              carTotal: res.data.car?.total ?? 10,
+              carTotal: res.data.car?.total ?? 0,
               bikeOccupied: res.data.bike?.occupied ?? 0,
-              bikeTotal: res.data.bike?.total ?? 10,
+              bikeTotal: res.data.bike?.total ?? 0,
               slots: res.data.slots || [],
               lastUpdated: new Date().toLocaleTimeString(),
               latencyMs: res.latencyMs,
@@ -1956,6 +2178,9 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
           }
         },
         testCameraUrl: async (url: string) => {
+          if (isGuest) {
+            return { success: false, message: 'Camera configuration is unavailable in Guest Mode.' };
+          }
           const res = await testCameraConnection(url);
           return { success: res.success, message: res.message };
         },

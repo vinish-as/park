@@ -1,20 +1,15 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Search,
-  Zap,
   Bike,
   ChevronUp,
   ChevronDown,
-  Compass,
   ArrowRight,
-  CheckCircle,
-  RefreshCw,
   Car,
-  Radio,
   X,
 } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
-import { ParkingLocation, ParkingSlot, SlotStatus } from '../../types';
+import { ParkingLocation } from '../../types';
 import { InteractiveParkingMap } from './InteractiveParkingMap';
 import { ParkingCard } from './ParkingCard';
 import { MongoStatusModal } from '../common/MongoStatusModal';
@@ -46,15 +41,16 @@ export const MapDiscoveryView: React.FC<MapDiscoveryViewProps> = ({
     locations,
     activeLocation,
     setSelectedLocationId,
-    toggleSlotStatus,
     isMongoConnected,
+    liveMongoSlots,
     cameraState,
   } = useParking();
 
-  const isLiveTelemetryAvailable = cameraState.connected || isMongoConnected;
+  const isLiveTelemetryAvailable =
+    cameraState.connected && (cameraState.carTotal > 0 || cameraState.bikeTotal > 0);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeFilter, setActiveFilter] = useState<FilterType>('all');
+  const [activeFilter] = useState<FilterType>('all');
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [showMongoModal, setShowMongoModal] = useState(false);
@@ -77,12 +73,27 @@ export const MapDiscoveryView: React.FC<MapDiscoveryViewProps> = ({
 
   // Primary Campus Location: Srinivas Institute of Technology
   const sitLocation = locations.find((l) => l.id === 'loc-sit') || locations[0];
-  const sitFloor = sitLocation?.floors[0];
-  const sitSlots = sitFloor?.slots || [];
-
-  const emptySlotsCount = sitSlots.filter((s) => s.status === 'available').length;
-  const reservedSlotsCount = sitSlots.filter((s) => s.status === 'reserved').length;
-  const occupiedSlotsCount = sitSlots.filter((s) => s.status === 'occupied').length;
+  const cameraCarSlots = isLiveTelemetryAvailable
+    ? cameraState.slots.filter((slot) => slot.kind === 'car')
+    : [];
+  const cameraBikeSlots = isLiveTelemetryAvailable
+    ? cameraState.slots.filter((slot) => slot.kind === 'bike')
+    : [];
+  const reservedCarSlotIds = new Set(
+    liveMongoSlots
+      .filter((slot) => slot.status === 'reserved')
+      .map((slot) => slot.slotNumber)
+  );
+  const cameraOccupiedCars = cameraState.carOccupied;
+  const cameraOccupiedBikes = cameraState.bikeOccupied;
+  const reservedCars = cameraCarSlots.filter(
+    (slot) => slot.status === 'EMPTY' && reservedCarSlotIds.has(slot.id)
+  ).length;
+  const availableCars = Math.max(
+    0,
+    cameraState.carTotal - cameraOccupiedCars - reservedCars
+  );
+  const availableBikes = Math.max(0, cameraState.bikeTotal - cameraOccupiedBikes);
 
   const isSearching = searchQuery.trim().length > 0;
 
@@ -120,18 +131,6 @@ export const MapDiscoveryView: React.FC<MapDiscoveryViewProps> = ({
     setSelectedLocationId(loc.id);
     setIsSearchFocused(false);
     onInitiateBooking(loc);
-  };
-
-  // Status Cycler: available -> reserved -> occupied -> available
-  const handleCycleSlotStatus = (slot: ParkingSlot) => {
-    if (!sitLocation || !sitFloor) return;
-    const nextStatus: SlotStatus =
-      slot.status === 'available'
-        ? 'reserved'
-        : slot.status === 'reserved'
-        ? 'occupied'
-        : 'available';
-    toggleSlotStatus(sitLocation.id, sitFloor.id, slot.id, nextStatus);
   };
 
   // Simulate skeleton loading on search change
@@ -276,7 +275,7 @@ export const MapDiscoveryView: React.FC<MapDiscoveryViewProps> = ({
                 Nearby Parking
               </h3>
               <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8]">
-                {filteredLocations.length} locations available · Tap slot to toggle
+                {filteredLocations.length} parking locations
               </p>
             </div>
 
@@ -323,24 +322,14 @@ export const MapDiscoveryView: React.FC<MapDiscoveryViewProps> = ({
                     </h4>
                     <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8]">
                       {isLiveTelemetryAvailable
-                        ? 'Valachil Campus · All 10 Live Slots'
-                        : 'Valachil Campus · Live backend unavailable'}
+                        ? 'Valachil Campus · Live camera telemetry'
+                        : 'Valachil Campus · Physical availability unavailable'}
                     </p>
                   </div>
                   {isLiveTelemetryAvailable ? (
-                    <div className="flex items-center gap-1.5 text-[12px] font-medium">
-                      <span className="text-[#0E9F8E] dark:text-[#14B8A6]">
-                        {emptySlotsCount} free
-                      </span>
-                      <span className="text-[#5B6B7C]">·</span>
-                      <span className="text-[#F5A524]">
-                        {reservedSlotsCount} rsvd
-                      </span>
-                      <span className="text-[#5B6B7C]">·</span>
-                      <span className="text-[#E5484D]">
-                        {occupiedSlotsCount} full
-                      </span>
-                    </div>
+                    <span className="text-[11px] font-medium text-[#0E9F8E] dark:text-[#14B8A6] shrink-0">
+                      Live
+                    </span>
                   ) : (
                     <span className="text-[11px] font-medium px-2 py-0.5 rounded-[6px] bg-[#E5484D]/10 text-[#E5484D] border border-[#E5484D]/25 shrink-0">
                       Feed Offline
@@ -350,68 +339,94 @@ export const MapDiscoveryView: React.FC<MapDiscoveryViewProps> = ({
 
                 {!isLiveTelemetryAvailable && (
                   <div className="px-2.5 py-1.5 rounded-[10px] bg-[#E5484D]/10 border border-[#E5484D]/25 text-[#E5484D] text-[11px] leading-snug">
-                    Live camera &amp; MongoDB telemetry unavailable. Waiting for backend connection.
+                    Live camera data is unavailable. Parking occupancy will appear when the camera reconnects.
                   </div>
                 )}
 
-                {/* All 10 Campus Slots Live Grid */}
-                <div className="grid grid-cols-2 gap-2">
-                  {sitSlots.slice(0, 10).map((slot, idx) => {
-                    const isAvailable = slot.status === 'available';
-                    const isReserved = slot.status === 'reserved';
-
-                    return (
-                      <div
-                        key={slot.id || idx}
-                        onClick={() => handleCycleSlotStatus(slot)}
-                        className={`p-2 rounded-[12px] border transition-colors flex items-center justify-between text-[12px] bg-white dark:bg-[#1E293B] cursor-pointer hover:shadow-sm ${
-                          !isLiveTelemetryAvailable
-                            ? 'border-[#DDE5EC] dark:border-[#334155] text-[#5B6B7C] dark:text-[#94A3B8]'
-                            : isAvailable
-                            ? 'border-[#0E9F8E]/30 text-[#0E9F8E] dark:text-[#14B8A6]'
-                            : isReserved
-                            ? 'border-[#F5A524]/40 text-[#F5A524]'
-                            : 'border-[#E5484D]/30 text-[#E5484D]'
-                        }`}
-                        title="Click to toggle slot status"
-                      >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-mono font-medium text-[11px] text-[#0B1F3A] dark:text-[#F1F5F9]">
-                            {slot.number}
-                          </span>
-                          {slot.isEV && <Zap className="w-3 h-3 text-[#0E9F8E]" />}
-                        </div>
-
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleCycleSlotStatus(slot);
-                            }}
-                            className="p-1 rounded-[6px] hover:bg-[#F5F8FA] dark:hover:bg-[#0F172A] text-[#5B6B7C] transition-colors"
-                            title="Toggle status"
-                          >
-                            <RefreshCw className="w-3 h-3" />
-                          </button>
-                          <span className="text-[10px] uppercase font-semibold">
-                            {!isLiveTelemetryAvailable
-                              ? 'N/A'
-                              : isAvailable
-                              ? 'Free'
-                              : isReserved
-                              ? 'Rsvd'
-                              : 'Full'}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div className="grid grid-cols-2 gap-2 text-[12px] font-medium">
+                  <div className="rounded-[10px] bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155] p-2.5">
+                    <div className="flex items-center gap-1.5 text-[#0B1F3A] dark:text-[#F1F5F9]">
+                      <Car className="w-3.5 h-3.5 text-[#0E9F8E]" />
+                      Car availability
+                    </div>
+                    <p className="mt-1 text-[#0E9F8E] dark:text-[#14B8A6]">
+                      {isLiveTelemetryAvailable && cameraState.carTotal > 0
+                        ? `${availableCars} available · ${cameraOccupiedCars} occupied`
+                        : 'Unavailable'}
+                    </p>
+                  </div>
+                  <div className="rounded-[10px] bg-white dark:bg-[#1E293B] border border-[#DDE5EC] dark:border-[#334155] p-2.5">
+                    <div className="flex items-center gap-1.5 text-[#0B1F3A] dark:text-[#F1F5F9]">
+                      <Bike className="w-3.5 h-3.5 text-[#0E9F8E]" />
+                      Bike availability
+                    </div>
+                    <p className="mt-1 text-[#0E9F8E] dark:text-[#14B8A6]">
+                      {isLiveTelemetryAvailable && cameraState.bikeTotal > 0
+                        ? `${availableBikes} available · ${cameraOccupiedBikes} occupied`
+                        : 'Unavailable'}
+                    </p>
+                  </div>
                 </div>
+
+                {isLiveTelemetryAvailable && (
+                  <div className="space-y-2">
+                    {[
+                      { label: 'Car slots', items: cameraCarSlots },
+                      { label: 'Bike slots', items: cameraBikeSlots },
+                    ].map(({ label, items }) => (
+                      <div key={label}>
+                        <p className="mb-1 text-[10px] uppercase tracking-wide text-[#5B6B7C] dark:text-[#94A3B8]">
+                          {label}
+                        </p>
+                        {items.length > 0 ? (
+                          <div className="grid grid-cols-5 gap-1.5">
+                            {items.map((slot) => {
+                              const reserved =
+                                slot.kind === 'car' &&
+                                slot.status === 'EMPTY' &&
+                                reservedCarSlotIds.has(slot.id);
+                              const status = slot.status === 'OCCUPIED'
+                                ? 'Occupied'
+                                : reserved
+                                ? 'Reserved'
+                                : 'Available';
+                              const color = slot.status === 'OCCUPIED'
+                                ? 'border-[#E5484D]/30 text-[#E5484D]'
+                                : reserved
+                                ? 'border-[#F5A524]/40 text-[#B45309]'
+                                : 'border-[#0E9F8E]/30 text-[#0E9F8E]';
+                              return (
+                                <div
+                                  key={`${slot.kind}-${slot.id}`}
+                                  className={`rounded-[8px] border bg-white dark:bg-[#1E293B] p-1.5 text-center ${color}`}
+                                >
+                                  <span className="block font-mono text-[10px]">
+                                    {slot.id < 10 ? `0${slot.id}` : slot.id}
+                                  </span>
+                                  <span className="block text-[8px] uppercase">
+                                    {status}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-[#5B6B7C] dark:text-[#94A3B8]">
+                            Slot-level data unavailable.
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <p className="text-[10px] text-[#5B6B7C] dark:text-[#94A3B8]">
+                  MongoDB: {isMongoConnected ? `${liveMongoSlots.length} slot records received` : 'Unavailable'}
+                </p>
 
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8]">
-                    ₹{sitLocation.hourlyRate}/hr
+                  ₹{sitLocation.hourlyRate}/hr
                   </span>
                   <button
                     type="button"

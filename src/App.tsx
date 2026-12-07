@@ -11,8 +11,19 @@ import { Wifi, Battery } from 'lucide-react';
 export type ActiveScreen = 'portal_select' | 'user_auth' | 'user_app' | 'admin_auth' | 'admin_app';
 
 const AppContent: React.FC = () => {
-  const { activeBooking, setDriverTab, user, isAdminAuthenticated } = useParking();
+  const {
+    activeBooking,
+    setDriverTab,
+    user,
+    isGuest,
+    startGuestSession,
+    endGuestSession,
+  } = useParking();
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('portal_select');
+  const returnToPortal = () => {
+    if (isGuest) endGuestSession();
+    setActiveScreen('portal_select');
+  };
 
   const currentTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -79,6 +90,10 @@ const AppContent: React.FC = () => {
               <PortalSelectPage
                 onSelectUser={() => setActiveScreen('user_auth')}
                 onSelectAdmin={() => setActiveScreen('admin_auth')}
+                onSelectGuest={() => {
+                  startGuestSession();
+                  setActiveScreen('user_app');
+                }}
               />
             )}
 
@@ -97,7 +112,7 @@ const AppContent: React.FC = () => {
 
             {/* 3. Driver & Commuter App (5 tabs) */}
             {activeScreen === 'user_app' && (
-              <DriverApp onSwitchPortal={() => setActiveScreen('portal_select')} />
+              <DriverApp onSwitchPortal={returnToPortal} />
             )}
 
             {/* 4. Admin Operator Login Screen */}

@@ -11,7 +11,7 @@ export interface MongoSlotData {
   slotNumber: number;
   slotId: string;
   number: string;
-  status: 'available' | 'occupied' | 'reserved' | 'maintenance';
+  status: 'available' | 'occupied' | 'reserved' | 'maintenance' | 'unknown';
   isOccupied: boolean;
   currentPlate?: string | null;
   occupiedSince?: string;
@@ -56,10 +56,10 @@ export interface MongoSlotsResponse {
 
 // In-memory fallback response metadata (never treated as authoritative live data)
 const emptyFallbackSlots: MongoSlotData[] = [
-  { slotNumber: 1, slotId: 'sit-s1', number: 'Slot 01', status: 'available', isOccupied: false, currentPlate: null },
-  { slotNumber: 2, slotId: 'sit-s2', number: 'Slot 02', status: 'available', isOccupied: false, currentPlate: null },
-  { slotNumber: 3, slotId: 'sit-s3', number: 'Slot 03', status: 'available', isOccupied: false, currentPlate: null },
-  { slotNumber: 4, slotId: 'sit-s4', number: 'Slot 04', status: 'available', isOccupied: false, currentPlate: null },
+  { slotNumber: 1, slotId: 'sit-s1', number: 'Slot 01', status: 'unknown', isOccupied: false, currentPlate: null },
+  { slotNumber: 2, slotId: 'sit-s2', number: 'Slot 02', status: 'unknown', isOccupied: false, currentPlate: null },
+  { slotNumber: 3, slotId: 'sit-s3', number: 'Slot 03', status: 'unknown', isOccupied: false, currentPlate: null },
+  { slotNumber: 4, slotId: 'sit-s4', number: 'Slot 04', status: 'unknown', isOccupied: false, currentPlate: null },
 ];
 
 // Helper to safely parse JSON response without throwing 'Unexpected end of JSON input'

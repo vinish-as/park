@@ -17,22 +17,25 @@ export const ParkingCard: React.FC<ParkingCardProps> = ({
   onSelect,
   onBookNow,
 }) => {
-  const { language } = useParking();
+  const { language, cameraState } = useParking();
   const localizedName = getLocalizedLocationName(location.name, language);
   const localizedTagline = getLocalizedLocationName(location.tagline, language);
 
-  // Count available spots
-  let availableSlots = 0;
-  let totalSlots = 0;
-  location.floors.forEach((f) => {
-    totalSlots += f.slots.length;
-    f.slots.forEach((s) => {
-      if (s.status === 'available') availableSlots++;
-    });
-  });
-
-  const isFull = availableSlots === 0;
-  const isLimited = availableSlots > 0 && availableSlots <= 4;
+  const hasLiveAvailability =
+    location.id === 'loc-sit' &&
+    cameraState.connected &&
+    cameraState.carTotal + cameraState.bikeTotal > 0;
+  const availableSlots = hasLiveAvailability
+    ? Math.max(
+        0,
+        cameraState.carTotal -
+          cameraState.carOccupied +
+          cameraState.bikeTotal -
+          cameraState.bikeOccupied
+      )
+    : null;
+  const isFull = hasLiveAvailability && availableSlots === 0;
+  const isLimited = hasLiveAvailability && availableSlots !== null && availableSlots <= 4;
 
   return (
     <div
@@ -82,7 +85,9 @@ export const ParkingCard: React.FC<ParkingCardProps> = ({
             <div className="flex items-center gap-2 mb-2">
               <span
                 className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[12px] font-medium ${
-                  isFull
+                  !hasLiveAvailability
+                    ? 'bg-slate-100 text-slate-500 border border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                    : isFull
                     ? 'bg-[#E5484D]/10 text-[#E5484D] border border-[#E5484D]/25'
                     : isLimited
                     ? 'bg-[#F5A524]/10 text-[#F5A524] border border-[#F5A524]/25'
@@ -91,11 +96,21 @@ export const ParkingCard: React.FC<ParkingCardProps> = ({
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    isFull ? 'bg-[#E5484D]' : isLimited ? 'bg-[#F5A524]' : 'bg-[#0E9F8E] dark:bg-[#14B8A6]'
+                    !hasLiveAvailability
+                      ? 'bg-slate-400'
+                      : isFull
+                      ? 'bg-[#E5484D]'
+                      : isLimited
+                      ? 'bg-[#F5A524]'
+                      : 'bg-[#0E9F8E] dark:bg-[#14B8A6]'
                   }`}
                 />
                 <span>
-                  {isFull ? 'Full' : `${availableSlots} slots free`}
+                  {!hasLiveAvailability
+                    ? 'Availability unavailable'
+                    : isFull
+                    ? 'Full'
+                    : `${availableSlots} slots free`}
                 </span>
               </span>
 

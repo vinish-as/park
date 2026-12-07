@@ -20,8 +20,9 @@ export const InteractiveParkingMap: React.FC<InteractiveParkingMapProps> = ({
   activeDestination = null,
   className = '',
 }) => {
-  const { cameraState, isMongoConnected } = useParking();
-  const isLiveTelemetry = cameraState.connected || isMongoConnected;
+  const { cameraState, liveMongoSlots } = useParking();
+  const isLiveTelemetry =
+    cameraState.connected && (cameraState.carTotal > 0 || cameraState.bikeTotal > 0);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [viewMode, setViewMode] = useState<'standard' | 'satellite'>('standard');
 
@@ -43,14 +44,19 @@ export const InteractiveParkingMap: React.FC<InteractiveParkingMapProps> = ({
   // User location point near SIT Campus
   const userPoint = { x: 340, y: 320 };
 
-  const getAvailableSlotsCount = (loc: ParkingLocation) => {
-    let count = 0;
-    loc.floors.forEach((f) => {
-      f.slots.forEach((s) => {
-        if (s.status === 'available') count++;
-      });
-    });
-    return count;
+  const getAvailableSlotsCount = (loc: ParkingLocation): number | null => {
+    if (loc.id !== 'loc-sit' || !cameraState.connected || cameraState.carTotal <= 0) {
+      return null;
+    }
+    const reserved = cameraState.slots.filter(
+      (slot) =>
+        slot.kind === 'car' &&
+        slot.status === 'EMPTY' &&
+        liveMongoSlots.some(
+          (mongoSlot) => mongoSlot.slotNumber === slot.id && mongoSlot.status === 'reserved'
+        )
+    ).length;
+    return Math.max(0, cameraState.carTotal - cameraState.carOccupied - reserved);
   };
 
   // Status colors: teal = available, amber = few left, red = full
@@ -171,13 +177,23 @@ export const InteractiveParkingMap: React.FC<InteractiveParkingMapProps> = ({
 
               {/* Slot grid */}
               {sitSlots.slice(0, 10).map((s, idx) => {
-                const sColor = !isLiveTelemetry
+                const cameraSlot = isLiveTelemetry
+                  ? cameraState.slots.find((slot) => slot.kind === 'car' && slot.id === idx + 1)
+                  : undefined;
+                const isReserved =
+                  cameraSlot?.status === 'EMPTY' &&
+                  liveMongoSlots.some(
+                    (mongoSlot) => mongoSlot.slotNumber === cameraSlot.id && mongoSlot.status === 'reserved'
+                  );
+                const sColor = !cameraSlot
                   ? '#94A3B8'
-                  : s.status === 'available'
-                  ? '#0E9F8E'
-                  : s.status === 'reserved'
+                  : cameraSlot.status === 'OCCUPIED'
+                  ? '#E5484D'
+                  : isReserved
                   ? '#F5A524'
-                  : '#E5484D';
+                  : cameraSlot.status === 'EMPTY'
+                  ? '#0E9F8E'
+                  : '#94A3B8';
                 const col = idx % 5;
                 const row = Math.floor(idx / 5);
                 const sX = 18 + col * 36;
@@ -217,7 +233,13 @@ export const InteractiveParkingMap: React.FC<InteractiveParkingMapProps> = ({
                       fontWeight="600"
                       fontFamily="Inter, sans-serif"
                     >
-                      {!isLiveTelemetry ? 'N/A' : s.status === 'available' ? 'FREE' : s.status === 'reserved' ? 'RSVD' : 'FULL'}
+                      {!cameraSlot
+                        ? 'N/A'
+                        : cameraSlot.status === 'OCCUPIED'
+                        ? 'FULL'
+                        : isReserved
+                        ? 'RSVD'
+                        : 'FREE'}
                     </text>
                     <text
                       x="16.5"
@@ -227,7 +249,7 @@ export const InteractiveParkingMap: React.FC<InteractiveParkingMapProps> = ({
                       fontSize="4.5"
                       fontFamily="Inter, sans-serif"
                     >
-                      {isLiveTelemetry ? 'LIVE' : 'OFFLINE'}
+                      {cameraSlot ? 'LIVE' : 'N/A'}
                     </text>
                   </g>
                 );
@@ -332,8 +354,9 @@ export const InteractiveParkingMap: React.FC<InteractiveParkingMapProps> = ({
         {locations.map((loc) => {
           const pt = mapPoints.find((p) => p.id === loc.id) || { x: 400, y: 300 };
           const availCount = getAvailableSlotsCount(loc);
-          const isSitOffline = loc.id === 'loc-sit' && !isLiveTelemetry;
-          const statusBg = isSitOffline ? '#94A3B8' : getStatusColor(availCount);
+          const isUnavailable = availCount === null;
+          const statusBg =
+            availCount === null ? '#94A3B8' : getStatusColor(availCount);
           const isSelected = selectedLocation?.id === loc.id;
 
           return (
@@ -389,7 +412,7 @@ export const InteractiveParkingMap: React.FC<InteractiveParkingMapProps> = ({
                   fill="#0B1F3A"
                   fontFamily="Inter, sans-serif"
                 >
-                  {isSitOffline ? 'Offline' : availCount > 0 ? `${availCount} free` : 'FULL'}
+                  {isUnavailable ? 'N/A' : availCount > 0 ? `${availCount} free` : 'FULL'}
                 </text>
                 <text
                   x="18"
