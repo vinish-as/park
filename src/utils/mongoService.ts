@@ -1,6 +1,10 @@
+import { buildApiUrl, getAuthHeaders } from './apiClient';
+
 /**
- * SmartPark MongoDB Atlas Service
- * Connects Slots 1, 2, 3, 4 to the remote MongoDB database cluster.
+ * SmartPark Local MongoDB Service
+ * Connects Slots 1, 2, 3, 4 and bookings/collections to the local MongoDB Express gateway (port 5001).
+ * - Local dev: via Vite proxy (/api -> http://127.0.0.1:5001)
+ * - Production (Vercel): via same-origin Vercel rewrite (/api -> Cloudflare Tunnel) or VITE_API_BASE_URL.
  */
 
 export interface MongoSlotData {
@@ -16,16 +20,16 @@ export interface MongoSlotData {
 
 export interface MongoStatusResponse {
   connected: boolean;
-  uriConfigured: boolean;
-  hasPlaceholders: boolean;
-  dbName: string;
+  uriConfigured?: boolean;
+  hasPlaceholders?: boolean;
+  dbName?: string;
   collection?: string;
   collections?: string[];
   collectionCounts?: Record<string, number>;
-  clusterHost: string;
+  clusterHost?: string;
   error?: string | null;
   slotsManaged: number[];
-  untouchedSlots: number[];
+  untouchedSlots?: number[];
   timestamp: string;
 }
 
@@ -41,7 +45,7 @@ export interface MongoCollectionsSummary {
 export interface MongoSlotsResponse {
   success: boolean;
   connected: boolean;
-  source: 'mongodb' | 'local_fallback';
+  source: 'mongodb' | 'python_camera_gateway' | 'local_fallback';
   dbName?: string;
   collection?: string;
   message?: string;
@@ -50,17 +54,21 @@ export interface MongoSlotsResponse {
   timestamp: string;
 }
 
-// In-memory fallback / buffer for slots 1-4 (defaults to completely empty / available)
-let localSlotsBuffer: MongoSlotData[] = [
-  { slotNumber: 1, slotId: 'sit-s1', number: 'Slot 01', status: 'available', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
-  { slotNumber: 2, slotId: 'sit-s2', number: 'Slot 02', status: 'available', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
-  { slotNumber: 3, slotId: 'sit-s3', number: 'Slot 03', status: 'available', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
-  { slotNumber: 4, slotId: 'sit-s4', number: 'Slot 04', status: 'available', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
+// In-memory fallback response metadata (never treated as authoritative live data)
+const emptyFallbackSlots: MongoSlotData[] = [
+  { slotNumber: 1, slotId: 'sit-s1', number: 'Slot 01', status: 'available', isOccupied: false, currentPlate: null },
+  { slotNumber: 2, slotId: 'sit-s2', number: 'Slot 02', status: 'available', isOccupied: false, currentPlate: null },
+  { slotNumber: 3, slotId: 'sit-s3', number: 'Slot 03', status: 'available', isOccupied: false, currentPlate: null },
+  { slotNumber: 4, slotId: 'sit-s4', number: 'Slot 04', status: 'available', isOccupied: false, currentPlate: null },
 ];
 
 // Helper to safely parse JSON response without throwing 'Unexpected end of JSON input'
 async function parseSafeJson<T>(res: Response, defaultVal: T): Promise<T> {
   try {
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return defaultVal;
+    }
     const text = await res.text();
     if (!text || !text.trim()) {
       return defaultVal;
@@ -74,35 +82,37 @@ async function parseSafeJson<T>(res: Response, defaultVal: T): Promise<T> {
 // Fetch live slots 1, 2, 3, 4 from backend MongoDB gateway
 export async function fetchMongoSlots(): Promise<MongoSlotsResponse> {
   const fallbackResponse: MongoSlotsResponse = {
-    success: true,
+    success: false,
     connected: false,
     source: 'local_fallback',
-    message: 'Backend server syncing buffer. Ensure "npm run server" is running.',
-    slots: localSlotsBuffer,
+    message: 'MongoDB backend gateway unreachable.',
+    slots: emptyFallbackSlots,
     timestamp: new Date().toISOString(),
   };
 
   try {
-    const res = await fetch('/api/mongodb/slots', {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4000);
+
+    const res = await fetch(buildApiUrl('/api/mongodb/slots'), {
       method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
     });
+    clearTimeout(timeoutId);
 
     if (!res.ok) {
       return fallbackResponse;
     }
 
-    const data = await parseSafeJson<MongoSlotsResponse>(res, fallbackResponse);
-    if (data.slots && data.slots.length > 0) {
-      localSlotsBuffer = data.slots;
-    }
-    return data;
-  } catch (err: any) {
+    return await parseSafeJson<MongoSlotsResponse>(res, fallbackResponse);
+  } catch {
     return fallbackResponse;
   }
 }
 
-// Update slot status in MongoDB database (Slots 1, 2, 3, or 4 only)
+// Update slot status in MongoDB database (Admin authenticated)
 export async function updateMongoSlot(
   slotNumber: number,
   status: 'available' | 'occupied' | 'reserved' | 'empty',
@@ -114,55 +124,52 @@ export async function updateMongoSlot(
 
   const normalizedStatus = status === 'empty' ? 'available' : status;
 
-  // Optimistically update local buffer
-  localSlotsBuffer = localSlotsBuffer.map((s) => {
-    if (s.slotNumber !== slotNumber) return s;
-    return {
-      ...s,
-      status: normalizedStatus,
-      isOccupied: normalizedStatus === 'occupied',
-      currentPlate: normalizedStatus === 'occupied' ? (currentPlate || (slotNumber === 2 ? 'KA 19 AB 2024' : 'KA 19 MG 4412')) : null,
-      updatedAt: new Date().toISOString(),
-    };
-  });
-
-  const fallbackResult = {
-    success: true,
-    updatedSlot: localSlotsBuffer.find((s) => s.slotNumber === slotNumber),
-  };
-
   try {
-    const res = await fetch('/api/mongodb/slots/update', {
+    const res = await fetch(buildApiUrl('/api/mongodb/slots/update'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(true),
+      },
+      cache: 'no-store',
       body: JSON.stringify({
         slotNumber,
         slot: slotNumber,
         slotId: `sit-s${slotNumber}`,
         status: normalizedStatus,
         isOccupied: normalizedStatus === 'occupied',
-        currentPlate: normalizedStatus === 'occupied' ? (currentPlate || 'KA 19 AB 2024') : null,
+        currentPlate: normalizedStatus === 'occupied' ? (currentPlate?.trim() || null) : null,
       }),
     });
 
-    if (!res.ok) return fallbackResult;
-    return await parseSafeJson(res, fallbackResult);
+    if (!res.ok) {
+      const errData = await parseSafeJson<{ error?: string }>(res, {});
+      return { success: false, error: errData.error || `Server error (${res.status})` };
+    }
+    return await parseSafeJson(res, { success: false, error: 'Invalid response' });
   } catch (err: any) {
-    return fallbackResult;
+    return { success: false, error: err?.message || 'Backend server unreachable' };
   }
 }
 
-// Configure MongoDB URI or credentials dynamically
+// Configure MongoDB URI or credentials dynamically (Admin + local loopback only)
 export async function configureMongo(params: { uri?: string; username?: string; password?: string }): Promise<any> {
-  const fallback = { success: false, error: 'Could not connect to backend server. Make sure "npm run server" is active.' };
+  const fallback = { success: false, error: 'Backend server unreachable or remote DB reconfiguration disabled.' };
   try {
-    const res = await fetch('/api/mongodb/configure', {
+    const res = await fetch(buildApiUrl('/api/mongodb/configure'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(true),
+      },
+      cache: 'no-store',
       body: JSON.stringify(params),
     });
-    if (!res.ok) return fallback;
-    return await parseSafeJson(res, fallback);
+    const parsed = await parseSafeJson<any>(res, fallback);
+    if (!res.ok) {
+      return { success: false, error: parsed?.error || `Request rejected (${res.status})` };
+    }
+    return parsed;
   } catch (err: any) {
     return { success: false, error: err.message };
   }
@@ -171,7 +178,19 @@ export async function configureMongo(params: { uri?: string; username?: string; 
 // Check MongoDB connection status
 export async function getMongoStatus(): Promise<MongoStatusResponse | null> {
   try {
-    const res = await fetch('/api/mongodb/status');
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4000);
+
+    const res = await fetch(buildApiUrl('/api/mongodb/status'), {
+      headers: {
+        Accept: 'application/json',
+        ...getAuthHeaders(true),
+      },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+
     if (!res.ok) return null;
     return await parseSafeJson<MongoStatusResponse | null>(res, null);
   } catch {
@@ -179,24 +198,37 @@ export async function getMongoStatus(): Promise<MongoStatusResponse | null> {
   }
 }
 
-// Reconnect to MongoDB cluster
+// Reconnect to MongoDB server (Admin authenticated)
 export async function reconnectMongo(): Promise<any> {
-  const fallback = { success: false, connected: false, error: 'Server unreachable. Run "npm run server".' };
+  const fallback = { success: false, connected: false, error: 'Backend server unreachable or unauthorized.' };
   try {
-    const res = await fetch('/api/mongodb/reconnect', {
+    const res = await fetch(buildApiUrl('/api/mongodb/reconnect'), {
       method: 'POST',
+      headers: {
+        ...getAuthHeaders(true),
+      },
+      cache: 'no-store',
     });
-    if (!res.ok) return fallback;
-    return await parseSafeJson(res, fallback);
-  } catch (err: any) {
+    const parsed = await parseSafeJson<any>(res, fallback);
+    if (!res.ok) {
+      return { success: false, connected: false, error: parsed?.error || `Error (${res.status})` };
+    }
+    return parsed;
+  } catch {
     return fallback;
   }
 }
 
-// Fetch all collections and counts in smart_parking
+// Fetch all collections and counts in smart_parking (Admin authenticated)
 export async function fetchMongoCollections(): Promise<MongoCollectionsSummary | null> {
   try {
-    const res = await fetch('/api/mongodb/collections');
+    const res = await fetch(buildApiUrl('/api/mongodb/collections'), {
+      headers: {
+        Accept: 'application/json',
+        ...getAuthHeaders(true),
+      },
+      cache: 'no-store',
+    });
     if (!res.ok) return null;
     return await parseSafeJson<MongoCollectionsSummary | null>(res, null);
   } catch {
@@ -204,10 +236,16 @@ export async function fetchMongoCollections(): Promise<MongoCollectionsSummary |
   }
 }
 
-// Fetch documents in a specific collection
+// Fetch documents in a specific collection (Admin authenticated)
 export async function fetchMongoCollectionDocs(collectionName: string): Promise<{ success: boolean; collection: string; count: number; documents: any[] } | null> {
   try {
-    const res = await fetch(`/api/mongodb/collection/${encodeURIComponent(collectionName)}`);
+    const res = await fetch(buildApiUrl(`/api/mongodb/collection/${encodeURIComponent(collectionName)}`), {
+      headers: {
+        Accept: 'application/json',
+        ...getAuthHeaders(true),
+      },
+      cache: 'no-store',
+    });
     if (!res.ok) return null;
     return await parseSafeJson(res, null);
   } catch {

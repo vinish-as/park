@@ -17,6 +17,7 @@ import {
   DEFAULT_PROXY_ENDPOINT,
   DEFAULT_LAN_URL,
   DEFAULT_LOCAL_URL,
+  getDefaultCameraEndpoint,
 } from '../../utils/cameraService';
 
 interface CameraLiveModalProps {
@@ -30,6 +31,8 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
   const [inputUrl, setInputUrl] = useState(cameraState.url);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
+  const defaultEndpoint = getDefaultCameraEndpoint();
+  const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:';
 
   if (!isOpen) return null;
 
@@ -164,39 +167,45 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
-                onClick={() => handleApplyUrl(DEFAULT_PROXY_ENDPOINT)}
+                onClick={() => handleApplyUrl(defaultEndpoint)}
                 className={`px-2.5 py-1 rounded-[8px] text-[10px] font-semibold transition-all border ${
-                  cameraState.url === DEFAULT_PROXY_ENDPOINT
+                  cameraState.url === defaultEndpoint
                     ? 'bg-[#F5A524] text-[#1A1203] border-[#F5A524]'
                     : 'bg-[#1E293B] text-[#94A3B8] border-[#334155] hover:text-[#F1F5F9]'
                 }`}
               >
-                Vite Proxy ({DEFAULT_PROXY_ENDPOINT})
+                {defaultEndpoint === DEFAULT_PROXY_ENDPOINT
+                  ? `Proxy / Tunnel (${DEFAULT_PROXY_ENDPOINT})`
+                  : 'Cloudflare Tunnel'}
               </button>
 
-              <button
-                type="button"
-                onClick={() => handleApplyUrl(DEFAULT_LOCAL_URL)}
-                className={`px-2.5 py-1 rounded-[8px] text-[10px] font-semibold transition-all border ${
-                  cameraState.url === DEFAULT_LOCAL_URL
-                    ? 'bg-[#F5A524] text-[#1A1203] border-[#F5A524]'
-                    : 'bg-[#1E293B] text-[#94A3B8] border-[#334155] hover:text-[#F1F5F9]'
-                }`}
-              >
-                Localhost ({DEFAULT_LOCAL_URL})
-              </button>
+              {!isHttps && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleApplyUrl(DEFAULT_LOCAL_URL)}
+                    className={`px-2.5 py-1 rounded-[8px] text-[10px] font-semibold transition-all border ${
+                      cameraState.url === DEFAULT_LOCAL_URL
+                        ? 'bg-[#F5A524] text-[#1A1203] border-[#F5A524]'
+                        : 'bg-[#1E293B] text-[#94A3B8] border-[#334155] hover:text-[#F1F5F9]'
+                    }`}
+                  >
+                    Localhost ({DEFAULT_LOCAL_URL})
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => handleApplyUrl(DEFAULT_LAN_URL)}
-                className={`px-2.5 py-1 rounded-[8px] text-[10px] font-semibold transition-all border ${
-                  cameraState.url === DEFAULT_LAN_URL
-                    ? 'bg-[#F5A524] text-[#1A1203] border-[#F5A524]'
-                    : 'bg-[#1E293B] text-[#94A3B8] border-[#334155] hover:text-[#F1F5F9]'
-                }`}
-              >
-                LAN IP ({DEFAULT_LAN_URL})
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => handleApplyUrl(DEFAULT_LAN_URL)}
+                    className={`px-2.5 py-1 rounded-[8px] text-[10px] font-semibold transition-all border ${
+                      cameraState.url === DEFAULT_LAN_URL
+                        ? 'bg-[#F5A524] text-[#1A1203] border-[#F5A524]'
+                        : 'bg-[#1E293B] text-[#94A3B8] border-[#334155] hover:text-[#F1F5F9]'
+                    }`}
+                  >
+                    LAN IP ({DEFAULT_LAN_URL})
+                  </button>
+                </>
+              )}
             </div>
 
             {/* Custom URL Form */}
@@ -260,44 +269,45 @@ export const CameraLiveModal: React.FC<CameraLiveModalProps> = ({ isOpen, onClos
               </span>
             </div>
 
-            <div className="grid grid-cols-5 gap-1.5">
-              {(cameraState.slots.length > 0
-                ? cameraState.slots.filter((s) => s.kind === 'car')
-                : Array.from({ length: 10 }, (_, i) => ({
-                    id: i + 1,
-                    kind: 'car' as const,
-                    status: 'EMPTY' as const,
-                    plate: null,
-                  }))
-              ).slice(0, 10).map((slot) => {
-                const isOcc = slot.status === 'OCCUPIED';
-                return (
-                  <div
-                    key={`cam-slot-${slot.id}`}
-                    className={`p-1.5 rounded-[8px] border flex flex-col justify-between h-15 text-center transition-all ${
-                      isOcc
-                        ? 'bg-[#EF4444]/15 border-[#EF4444]/40 text-[#EF4444]'
-                        : 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between text-[8px] font-mono font-bold">
-                      <span>S-{slot.id < 10 ? `0${slot.id}` : slot.id}</span>
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          isOcc ? 'bg-[#EF4444]' : 'bg-[#22C55E]'
+            {!cameraState.connected && cameraState.slots.length === 0 ? (
+              <div className="p-3 rounded-[10px] bg-[#EF4444]/10 border border-[#EF4444]/30 text-[#EF4444] text-[11px] text-center">
+                Camera feed unavailable. Verify Flask server (port 5000) &amp; Cloudflare tunnel are active.
+              </div>
+            ) : (
+              <div className="grid grid-cols-5 gap-1.5">
+                {cameraState.slots
+                  .filter((s) => s.kind === 'car')
+                  .slice(0, 10)
+                  .map((slot) => {
+                    const isOcc = slot.status === 'OCCUPIED';
+                    return (
+                      <div
+                        key={`cam-slot-${slot.id}`}
+                        className={`p-1.5 rounded-[8px] border flex flex-col justify-between h-15 text-center transition-all ${
+                          isOcc
+                            ? 'bg-[#EF4444]/15 border-[#EF4444]/40 text-[#EF4444]'
+                            : 'bg-[#22C55E]/15 border-[#22C55E]/40 text-[#22C55E]'
                         }`}
-                      />
-                    </div>
-                    <div className="font-bold text-[9px] my-0.5">
-                      {isOcc ? 'FULL' : 'FREE'}
-                    </div>
-                    <div className="text-[7.5px] font-mono truncate text-[#94A3B8]">
-                      {slot.plate || (isOcc ? 'Detect' : 'Empty')}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                      >
+                        <div className="flex items-center justify-between text-[8px] font-mono font-bold">
+                          <span>S-{slot.id < 10 ? `0${slot.id}` : slot.id}</span>
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isOcc ? 'bg-[#EF4444]' : 'bg-[#22C55E]'
+                            }`}
+                          />
+                        </div>
+                        <div className="font-bold text-[9px] my-0.5">
+                          {isOcc ? 'FULL' : 'FREE'}
+                        </div>
+                        <div className="text-[7.5px] font-mono truncate text-[#94A3B8]">
+                          {slot.plate || (isOcc ? 'Detect' : 'Empty')}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
           </div>
         </div>
 

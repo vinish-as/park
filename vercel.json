@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/camera-api/api/status",
+      "destination": "https://efficient-everyday-prison-colony.trycloudflare.com/api/camera/status"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://efficient-everyday-prison-colony.trycloudflare.com/api/:path*"
+    },
+    {
+      "source": "/((?!api/|camera-api/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

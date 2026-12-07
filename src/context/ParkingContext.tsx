@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import {
   ParkingLocation,
@@ -10,6 +10,7 @@ import {
   SlotStatus,
   SignUpData,
   AdminUser,
+  AdminRole,
   AdminSignUpData,
   AdminApprovalStatus,
 } from '../types';
@@ -19,7 +20,6 @@ import {
   INITIAL_GATE_LOGS,
   INITIAL_USER,
   INITIAL_PRICING_CONFIG,
-  DEMO_USERS,
   INITIAL_ADMIN_USERS,
 } from '../data/mockData';
 import {
@@ -44,6 +44,12 @@ import {
   setCameraUrl as persistCameraUrl,
   testCameraConnection,
 } from '../utils/cameraService';
+import {
+  clearDriverSession,
+  clearAdminSession,
+  verifyBackendSession,
+  BackendAdminProfile,
+} from '../utils/apiClient';
 
 export type ActiveParkingModalType = 'fine' | 'receipt' | 'extend' | null;
 
@@ -63,7 +69,6 @@ interface ParkingContextType {
   t: Translations;
   isGateOpen: boolean;
   gateStatusText: string;
-  demoUsers: UserProfile[];
   adminUsers: AdminUser[];
   currentAdmin: AdminUser | null;
   isAdminAuthenticated: boolean;
@@ -73,11 +78,10 @@ interface ParkingContextType {
   setActiveParkingModal: (modal: ActiveParkingModalType) => void;
   setSelectedLocationId: (id: string) => void;
   setSelectedVehicleId: (id: string) => void;
-  loginUser: (identifier: string) => boolean;
-  loginAsDemoUser: (userId: string) => void;
-  signupUser: (data: SignUpData) => UserProfile;
+  loginUser: (phone: string) => Promise<boolean>;
+  signupUser: (data: SignUpData) => Promise<UserProfile | null>;
   logoutUser: () => void;
-  loginAdmin: (email: string, password?: string) => { success: boolean; status?: AdminApprovalStatus; message: string; admin?: AdminUser };
+  loginAdmin: (admin: BackendAdminProfile) => Promise<boolean>;
   signupAdmin: (data: AdminSignUpData) => { success: boolean; admin: AdminUser; message: string };
   logoutAdmin: () => void;
   approveAdminRequest: (adminId: string, reviewedBy?: string) => void;
@@ -124,6 +128,26 @@ interface ParkingContextType {
 
 
 const DEFAULT_VEHICLE_TYPES = ['car', 'suv', 'bike', 'truck', 'scooter', 'van'];
+
+function phoneDigits(phone: string): string {
+  return phone.replace(/\D/g, '');
+}
+
+function withoutAdminPassword(admin: AdminUser): AdminUser {
+  const { password: _password, ...safeAdmin } = admin;
+  return safeAdmin;
+}
+
+function withoutAdminPasswords(admins: AdminUser[]): AdminUser[] {
+  return admins.map(withoutAdminPassword);
+}
+
+function isAdminRole(role: string | undefined): role is AdminRole {
+  return role === 'super_admin' ||
+    role === 'facility_manager' ||
+    role === 'security_officer' ||
+    role === 'operator';
+}
 
 const STORAGE_KEYS = {
   LOCATIONS: 'visionpark_locations_v4',
@@ -202,7 +226,12 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [user, setUser] = useState<UserProfile>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.USER);
-    return saved ? JSON.parse(saved) : INITIAL_USER;
+    if (!saved) return { ...INITIAL_USER, isAuthenticated: false };
+    try {
+      return { ...JSON.parse(saved), isAuthenticated: false };
+    } catch {
+      return { ...INITIAL_USER, isAuthenticated: false };
+    }
   });
 
   const [pricingConfig, setPricingConfig] = useState<FacilityPricingConfig>(() => {
@@ -223,24 +252,20 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [adminUsers, setAdminUsers] = useState<AdminUser[]>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.ADMIN_USERS);
-    if (!saved) return INITIAL_ADMIN_USERS;
+    if (!saved) return withoutAdminPasswords(INITIAL_ADMIN_USERS);
     try {
       const parsed = JSON.parse(saved);
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_ADMIN_USERS;
+      return Array.isArray(parsed) && parsed.length > 0
+        ? withoutAdminPasswords(parsed)
+        : withoutAdminPasswords(INITIAL_ADMIN_USERS);
     } catch {
-      return INITIAL_ADMIN_USERS;
+      return withoutAdminPasswords(INITIAL_ADMIN_USERS);
     }
   });
 
-  const [currentAdmin, setCurrentAdmin] = useState<AdminUser | null>(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.CURRENT_ADMIN);
-    if (!saved) return null;
-    try {
-      return JSON.parse(saved);
-    } catch {
-      return null;
-    }
-  });
+  const [currentAdmin, setCurrentAdmin] = useState<AdminUser | null>(null);
+  const initialUserRef = useRef(user);
+  const initialAdminUsersRef = useRef(adminUsers);
 
   const isAdminAuthenticated = Boolean(currentAdmin && currentAdmin.status === 'approved');
 
@@ -268,72 +293,203 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     lastUpdated: null,
   });
 
-  // Background Live Sync for Slots 1, 2, 3, 4 from MongoDB Atlas database
+  // Polling concurrency & live authority refs
+  const cameraConnectedRef = useRef<boolean>(false);
+  const mongoPollInFlightRef = useRef<boolean>(false);
+  const cameraPollInFlightRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    void verifyBackendSession().then((session) => {
+      if (!isMounted) return;
+      if (!session.authenticated || session.isAdmin || session.role !== 'driver' || !session.phone) {
+        clearDriverSession();
+        setUser((previous) => ({ ...previous, isAuthenticated: false }));
+        return;
+      }
+
+      const verifiedDigits = phoneDigits(session.phone);
+      const localProfile =
+        phoneDigits(initialUserRef.current.phone) === verifiedDigits
+          ? initialUserRef.current
+          : null;
+      const restoredUser: UserProfile = {
+        ...(localProfile || {
+          ...INITIAL_USER,
+          id: session.sub || `driver:${verifiedDigits}`,
+          name: 'Driver',
+          phone: session.phone,
+          email: `${verifiedDigits}@visionpark.in`,
+          walletBalance: 0,
+          vehicles: [],
+          aadhaarNumber: undefined,
+          isAadhaarVerified: false,
+          aadhaarVerifiedName: undefined,
+        }),
+        phone: session.phone,
+        biometricEnabled: false,
+        authProvider: 'phone',
+        isAuthenticated: true,
+      };
+      setUser(restoredUser);
+      setSelectedVehicleId(
+        restoredUser.vehicles.find((vehicle) => vehicle.isDefault)?.id ||
+          restoredUser.vehicles[0]?.id ||
+          ''
+      );
+    });
+
+    void verifyBackendSession(true).then((session) => {
+      if (!isMounted) return;
+      if (
+        !session.authenticated ||
+        !session.isAdmin ||
+        !session.sub ||
+        !isAdminRole(session.role)
+      ) {
+        clearAdminSession();
+        localStorage.removeItem(STORAGE_KEYS.CURRENT_ADMIN);
+        setCurrentAdmin(null);
+        return;
+      }
+
+      let savedAdmin: AdminUser | null = null;
+      try {
+        const saved = localStorage.getItem(STORAGE_KEYS.CURRENT_ADMIN);
+        if (saved) {
+          const parsed = JSON.parse(saved) as AdminUser;
+          if (parsed.id === session.sub && parsed.role === session.role) {
+            savedAdmin = withoutAdminPassword(parsed);
+          }
+        }
+      } catch {
+        savedAdmin = null;
+      }
+
+      const knownAdmin = initialAdminUsersRef.current.find(
+        (admin) => admin.id === session.sub && admin.role === session.role
+      );
+      const restoredAdmin: AdminUser = savedAdmin || knownAdmin || {
+        id: session.sub,
+        name: 'Administrator',
+        email: '',
+        role: session.role,
+        department: '',
+        employeeId: '',
+        phone: session.phone || '',
+        status: 'approved',
+        requestedAt: '',
+      };
+      const authenticatedAdmin = withoutAdminPassword({
+        ...restoredAdmin,
+        status: 'approved',
+        phone: session.phone || restoredAdmin.phone,
+      });
+      setCurrentAdmin(authenticatedAdmin);
+      localStorage.setItem(STORAGE_KEYS.CURRENT_ADMIN, JSON.stringify(authenticatedAdmin));
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Background Live Sync for Slots 1, 2, 3, 4 from local MongoDB gateway
   useEffect(() => {
     let isMounted = true;
 
     const syncWithMongoCluster = async () => {
+      if (mongoPollInFlightRef.current) return;
+      mongoPollInFlightRef.current = true;
+
       try {
         const res = await fetchMongoSlots();
         if (!isMounted) return;
 
-        setIsMongoConnected(res.connected);
+        const isLiveMongo = Boolean(res.connected && res.source !== 'local_fallback');
+        setIsMongoConnected(isLiveMongo);
 
-        if (res.slots && res.slots.length > 0) {
-          setLocations((prevLocations) => {
-            return prevLocations.map((loc) => {
-              if (loc.id !== 'loc-sit') return loc;
-
-              return {
-                ...loc,
-                floors: loc.floors.map((floor, fIdx) => {
-                  if (fIdx !== 0) return floor;
-
-                  const updatedSlots = floor.slots.map((slot) => {
-                    // Check if this is Slot 1, 2, 3, or 4
-                    const match = slot.id.match(/^sit-s([1-4])$/);
-                    if (!match) {
-                      // LEAVE SLOT 5 AND SLOT 6 AS USUAL (UNTOUCHED)
-                      return slot;
-                    }
-
-                    const slotNum = parseInt(match[1], 10);
-                    const dbSlot = res.slots.find((s) => s.slotNumber === slotNum);
-                    if (!dbSlot) return slot;
-
-                    const isOccupied = dbSlot.isOccupied === true || dbSlot.status === 'occupied';
-                    const isReserved = dbSlot.status === 'reserved';
-                    const newStatus: SlotStatus = isOccupied ? 'occupied' : isReserved ? 'reserved' : 'available';
-
-                    // Only update if something actually changed to avoid unnecessary re-renders
-                    if (
-                      slot.status === newStatus &&
-                      slot.currentPlate === (dbSlot.currentPlate || undefined)
-                    ) {
-                      return slot;
-                    }
-
-                    return {
-                      ...slot,
-                      status: newStatus,
-                      currentPlate: isOccupied
-                        ? (dbSlot.currentPlate || 'Occupied')
-                        : isReserved
-                        ? (dbSlot.currentPlate || 'Reserved')
-                        : undefined,
-                      occupiedSince: isOccupied ? (dbSlot.occupiedSince || 'Just now') : undefined,
-                      bookedByBookingId: isReserved ? (dbSlot.currentPlate ? `BK-${slotNum}` : undefined) : undefined,
-                    };
-                  });
-
-                  return { ...floor, slots: updatedSlots };
-                }),
-              };
-            });
-          });
+        // Synthetic local_fallback data must never overwrite live camera occupancy or slot states
+        if (!res.success || !isLiveMongo || !res.slots || res.slots.length === 0) {
+          return;
         }
-      } catch (err) {
-        // Silently catch polling issues
+
+        setLocations((prevLocations) => {
+          return prevLocations.map((loc) => {
+            if (loc.id !== 'loc-sit') return loc;
+
+            return {
+              ...loc,
+              floors: loc.floors.map((floor, fIdx) => {
+                if (fIdx !== 0) return floor;
+
+                const updatedSlots = floor.slots.map((slot) => {
+                  const match = slot.id.match(/^sit-s([1-4])$/);
+                  if (!match) {
+                    return slot;
+                  }
+
+                  const slotNum = parseInt(match[1], 10);
+                  const dbSlot = res.slots.find((s) => s.slotNumber === slotNum);
+                  if (!dbSlot) return slot;
+
+                  const isCameraLive = cameraConnectedRef.current;
+                  const isDbOccupied = dbSlot.isOccupied === true || dbSlot.status === 'occupied';
+                  const isDbReserved = dbSlot.status === 'reserved';
+
+                  let newStatus: SlotStatus;
+                  if (isCameraLive) {
+                    // Camera telemetry is authoritative for physical occupancy;
+                    // MongoDB manages reservations when the slot is not physically occupied.
+                    if (slot.status === 'occupied') {
+                      newStatus = 'occupied';
+                    } else if (isDbReserved) {
+                      newStatus = 'reserved';
+                    } else if (slot.status === 'reserved' && !isDbReserved) {
+                      newStatus = 'available';
+                    } else {
+                      return slot;
+                    }
+                  } else {
+                    newStatus = isDbOccupied ? 'occupied' : isDbReserved ? 'reserved' : 'available';
+                  }
+
+                  const nextPlate =
+                    newStatus === 'occupied'
+                      ? (slot.currentPlate || dbSlot.currentPlate || 'Occupied')
+                      : newStatus === 'reserved'
+                      ? (dbSlot.currentPlate || 'Reserved')
+                      : undefined;
+
+                  if (slot.status === newStatus && slot.currentPlate === nextPlate) {
+                    return slot;
+                  }
+
+                  return {
+                    ...slot,
+                    status: newStatus,
+                    currentPlate: nextPlate,
+                    occupiedSince:
+                      newStatus === 'occupied'
+                        ? (slot.occupiedSince || dbSlot.occupiedSince || 'Just now')
+                        : undefined,
+                    bookedByBookingId:
+                      newStatus === 'reserved'
+                        ? (dbSlot.currentPlate ? `BK-${slotNum}` : slot.bookedByBookingId || `BK-${slotNum}`)
+                        : undefined,
+                  };
+                });
+
+                return { ...floor, slots: updatedSlots };
+              }),
+            };
+          });
+        });
+      } catch {
+        if (isMounted) setIsMongoConnected(false);
+      } finally {
+        mongoPollInFlightRef.current = false;
       }
     };
 
@@ -346,13 +502,17 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     });
 
-    // Real-time polling for camera AI telemetry (http://127.0.0.1:5000 / http://10.75.109.66:5000)
+    // Real-time polling for camera AI telemetry (http://127.0.0.1:5000 / Cloudflare Tunnel)
     const syncCameraAI = async () => {
+      if (cameraPollInFlightRef.current) return;
+      cameraPollInFlightRef.current = true;
+
       try {
         const camRes = await fetchCameraStatus();
         if (!isMounted) return;
 
         if (camRes.success && camRes.data) {
+          cameraConnectedRef.current = true;
           const { car, bike, slots } = camRes.data;
           setCameraState({
             connected: true,
@@ -385,9 +545,16 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
                       if (!camSlot) return slot;
 
                       const isOccupied = camSlot.status === 'OCCUPIED';
-                      const newStatus: SlotStatus = isOccupied ? 'occupied' : 'available';
+                      // Camera is authoritative for physical occupancy; preserve active 'reserved' state when bay is physically empty
+                      const newStatus: SlotStatus = isOccupied
+                        ? 'occupied'
+                        : slot.status === 'reserved'
+                        ? 'reserved'
+                        : 'available';
                       const newPlate = isOccupied
-                        ? (camSlot.plate || (slotNum === 1 ? 'KA 19 MG 4412' : slotNum === 2 ? 'KA 19 AB 2024' : 'AI Detected Vehicle'))
+                        ? (camSlot.plate || undefined)
+                        : newStatus === 'reserved'
+                        ? slot.currentPlate
                         : undefined;
 
                       if (slot.status === newStatus && slot.currentPlate === newPlate) {
@@ -398,7 +565,9 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
                         ...slot,
                         status: newStatus,
                         currentPlate: newPlate,
-                        occupiedSince: isOccupied ? (slot.occupiedSince || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : undefined,
+                        occupiedSince: isOccupied
+                          ? (slot.occupiedSince || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+                          : undefined,
                       };
                     });
                     return { ...floor, slots: updatedSlots };
@@ -412,8 +581,16 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
                       if (!camSlot) return slot;
 
                       const isOccupied = camSlot.status === 'OCCUPIED';
-                      const newStatus: SlotStatus = isOccupied ? 'occupied' : 'available';
-                      const newPlate = isOccupied ? (camSlot.plate || 'Bike Detected') : undefined;
+                      const newStatus: SlotStatus = isOccupied
+                        ? 'occupied'
+                        : slot.status === 'reserved'
+                        ? 'reserved'
+                        : 'available';
+                      const newPlate = isOccupied
+                        ? (camSlot.plate || 'Bike Detected')
+                        : newStatus === 'reserved'
+                        ? slot.currentPlate
+                        : undefined;
 
                       if (slot.status === newStatus && slot.currentPlate === newPlate) {
                         return slot;
@@ -423,7 +600,9 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
                         ...slot,
                         status: newStatus,
                         currentPlate: newPlate,
-                        occupiedSince: isOccupied ? (slot.occupiedSince || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : undefined,
+                        occupiedSince: isOccupied
+                          ? (slot.occupiedSince || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+                          : undefined,
                       };
                     });
                     return { ...floor, slots: updatedSlots };
@@ -434,6 +613,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
             });
           });
         } else {
+          cameraConnectedRef.current = false;
           setCameraState((prev) => ({
             ...prev,
             connected: false,
@@ -441,9 +621,12 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
           }));
         }
       } catch {
+        cameraConnectedRef.current = false;
         if (isMounted) {
           setCameraState((prev) => ({ ...prev, connected: false }));
         }
+      } finally {
+        cameraPollInFlightRef.current = false;
       }
     };
 
@@ -480,11 +663,14 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
           if (event.data.locations) setLocations(event.data.locations);
           if (event.data.bookings) setBookings(event.data.bookings);
           if (event.data.gateLogs) setGateLogs(event.data.gateLogs);
-          if (event.data.user) setUser(event.data.user);
+          if (event.data.user) {
+            setUser({ ...event.data.user, isAuthenticated: false });
+          }
           if (event.data.pricingConfig) setPricingConfig(event.data.pricingConfig);
           if (event.data.vehicleTypes) setVehicleTypes(event.data.vehicleTypes);
-          if (event.data.adminUsers) setAdminUsers(event.data.adminUsers);
-          if (event.data.currentAdmin !== undefined) setCurrentAdmin(event.data.currentAdmin);
+          if (event.data.adminUsers) {
+            setAdminUsers(withoutAdminPasswords(event.data.adminUsers));
+          }
         }
       };
     } catch {
@@ -523,6 +709,13 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
   }, [user]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      STORAGE_KEYS.ADMIN_USERS,
+      JSON.stringify(withoutAdminPasswords(adminUsers))
+    );
+  }, [adminUsers]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(pricingConfig));
@@ -801,14 +994,16 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
 
     // Schedule real Twilio 5-minute SMS alert and send confirmation SMS to driver's phone
-    scheduleBookingAlert({
-      bookingId: newBooking.id,
-      to: user.phone || '+919448122910',
-      slotNumber: targetSlot.number,
-      locationName: loc.name,
-      endTime: endTime.toISOString(),
-      sendConfirmation: true,
-    }).catch((e) => console.warn('Could not schedule Twilio booking SMS alert:', e));
+    if (user.isAuthenticated) {
+      scheduleBookingAlert({
+        bookingId: newBooking.id,
+        to: user.phone,
+        slotNumber: targetSlot.number,
+        locationName: loc.name,
+        endTime: endTime.toISOString(),
+        sendConfirmation: true,
+      }).catch((e) => console.warn('Could not schedule Twilio booking SMS alert:', e));
+    }
 
     // Confetti celebration!
     try {
@@ -877,14 +1072,16 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     broadcastSync({ bookings: updatedBookings });
 
     // Reschedule Twilio 5-minute SMS for the new extended end time
-    scheduleBookingAlert({
-      bookingId: booking.id,
-      to: user.phone || '+919448122910',
-      slotNumber: booking.slotNumber,
-      locationName: booking.locationName,
-      endTime: newEnd.toISOString(),
-      sendConfirmation: true,
-    }).catch((e) => console.warn('Could not reschedule Twilio extension SMS:', e));
+    if (user.isAuthenticated) {
+      scheduleBookingAlert({
+        bookingId: booking.id,
+        to: user.phone,
+        slotNumber: booking.slotNumber,
+        locationName: booking.locationName,
+        endTime: newEnd.toISOString(),
+        sendConfirmation: true,
+      }).catch((e) => console.warn('Could not reschedule Twilio extension SMS:', e));
+    }
 
     try {
       confetti({
@@ -1133,9 +1330,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 currentPlate:
                   newStatus === 'available'
                     ? undefined
-                    : newStatus === 'reserved'
-                    ? (s.currentPlate || 'KA 19 AB 2024')
-                    : (s.currentPlate || 'KA 19 MG 4412'),
+                    : s.currentPlate,
                 occupiedSince:
                   newStatus === 'occupied'
                     ? (s.occupiedSince || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
@@ -1175,7 +1370,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
                     return {
                       ...s,
                       status,
-                      currentPlate: status === 'occupied' ? (currentPlate || (slotNumber === 2 ? 'KA 19 AB 2024' : 'KA 19 MG 4412')) : undefined,
+                      currentPlate: status === 'occupied' ? (currentPlate || undefined) : undefined,
                     };
                   }),
                 };
@@ -1349,56 +1544,72 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     broadcastSync({ user: updatedUser });
   };
 
-  // Login by phone / email / username
-  const loginUser = (identifier: string): boolean => {
-    const cleanId = identifier.trim().toLowerCase();
-    const cleanPhone = identifier.replace(/\D/g, '');
-
-    const matched = DEMO_USERS.find(
-      (u) =>
-        (cleanPhone.length >= 4 && u.phone.replace(/\D/g, '').includes(cleanPhone)) ||
-        u.email.toLowerCase() === cleanId ||
-        u.name.toLowerCase().includes(cleanId)
-    );
-
-    if (matched) {
-      const loggedInUser: UserProfile = { ...matched, isAuthenticated: true, language: 'en' };
-      setUser(loggedInUser);
-      setSelectedVehicleId(loggedInUser.vehicles.find((v) => v.isDefault)?.id || loggedInUser.vehicles[0]?.id || '');
-      broadcastSync({ user: loggedInUser });
-      return true;
+  // Complete driver sign-in only when the backend confirms the verified phone session.
+  const loginUser = async (phone: string): Promise<boolean> => {
+    const session = await verifyBackendSession();
+    if (
+      !session.authenticated ||
+      session.isAdmin ||
+      session.role !== 'driver' ||
+      !session.phone ||
+      phoneDigits(session.phone) !== phoneDigits(phone)
+    ) {
+      clearDriverSession();
+      setUser((previous) => ({ ...previous, isAuthenticated: false }));
+      return false;
     }
 
-    // Generic fallback login with provided identifier
+    const verifiedDigits = phoneDigits(session.phone);
+    const localProfile =
+      phoneDigits(user.phone) === verifiedDigits
+        ? user
+        : null;
     const loggedInUser: UserProfile = {
-      ...user,
+      ...(localProfile || {
+        ...INITIAL_USER,
+        id: session.sub || `driver:${verifiedDigits}`,
+        name: 'Driver',
+        phone: session.phone,
+        email: `${verifiedDigits}@visionpark.in`,
+        walletBalance: 0,
+        vehicles: [],
+        aadhaarNumber: undefined,
+        isAadhaarVerified: false,
+        aadhaarVerifiedName: undefined,
+      }),
+      phone: session.phone,
+      biometricEnabled: false,
+      authProvider: 'phone',
       isAuthenticated: true,
-      language: 'en',
-      phone: identifier.includes('@') ? user.phone : identifier,
-      email: identifier.includes('@') ? identifier : user.email,
     };
     setUser(loggedInUser);
+    setSelectedVehicleId(
+      loggedInUser.vehicles.find((vehicle) => vehicle.isDefault)?.id ||
+        loggedInUser.vehicles[0]?.id ||
+        ''
+    );
     broadcastSync({ user: loggedInUser });
     return true;
   };
 
-  // Login directly as one of the preset demo drivers
-  const loginAsDemoUser = (userId: string) => {
-    const matched = DEMO_USERS.find((u) => u.id === userId);
-    if (matched) {
-      const loggedInUser: UserProfile = { ...matched, isAuthenticated: true, language: 'en' };
-      setUser(loggedInUser);
-      setSelectedVehicleId(loggedInUser.vehicles.find((v) => v.isDefault)?.id || loggedInUser.vehicles[0]?.id || '');
-      broadcastSync({ user: loggedInUser });
+  // Sign up only after the backend has verified the submitted phone number.
+  const signupUser = async (data: SignUpData): Promise<UserProfile | null> => {
+    const session = await verifyBackendSession();
+    if (
+      !session.authenticated ||
+      session.isAdmin ||
+      session.role !== 'driver' ||
+      !session.phone ||
+      phoneDigits(session.phone) !== phoneDigits(data.phone)
+    ) {
+      clearDriverSession();
+      return null;
     }
-  };
 
-  // Sign up new user
-  const signupUser = (data: SignUpData): UserProfile => {
     const newVehicle: Vehicle = {
       id: `veh-${Date.now()}`,
       plateNumber: data.plateNumber.toUpperCase().trim(),
-      nickname: data.vehicleNickname?.trim() || `${data.vehicleType.toUpperCase()} ${data.plateNumber.slice(-4)}`,
+      nickname: data.vehicleNickname?.trim() || (data.plateNumber ? `${data.vehicleType.toUpperCase()} ${data.plateNumber.slice(-4)}` : 'My Vehicle'),
       type: data.vehicleType,
       isEV: data.isEV,
       isDefault: true,
@@ -1408,11 +1619,11 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
       id: `usr-${Date.now()}`,
       name: data.name.trim(),
       email: data.email.trim(),
-      phone: data.phone.trim().startsWith('+') ? data.phone.trim() : `+91 ${data.phone.trim()}`,
+      phone: session.phone,
       walletBalance: data.initialWalletBalance ?? 350,
       language: user.language || 'en',
       darkMode: user.darkMode ?? false,
-      biometricEnabled: true,
+      biometricEnabled: false,
       isAuthenticated: true,
       memberSince: 'Just joined',
       vehicles: [newVehicle],
@@ -1438,62 +1649,52 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Logout user
   const logoutUser = () => {
+    clearDriverSession();
     const loggedOutUser: UserProfile = { ...user, isAuthenticated: false };
     setUser(loggedOutUser);
     broadcastSync({ user: loggedOutUser });
   };
 
-  // Admin Login
+  // Complete administrator sign-in only after the backend verifies the 2FA-issued token.
   const loginAdmin = useCallback(
-    (
-      email: string,
-      password?: string
-    ): { success: boolean; status?: AdminApprovalStatus; message: string; admin?: AdminUser } => {
-      const cleanInput = email.trim().toLowerCase();
-      const existing = adminUsers.find(
-        (a) =>
-          a.email.toLowerCase() === cleanInput ||
-          a.employeeId.toLowerCase() === cleanInput
-      );
-
-      if (!existing) {
-        return {
-          success: false,
-          message: 'No administrator record found with this official email or employee ID.',
-        };
+    async (admin: BackendAdminProfile): Promise<boolean> => {
+      const session = await verifyBackendSession(true);
+      if (
+        !session.authenticated ||
+        !session.isAdmin ||
+        session.sub !== admin.id ||
+        session.role !== admin.role
+      ) {
+        clearAdminSession();
+        return false;
       }
 
-      if (password && existing.password && existing.password !== password) {
-        return {
-          success: false,
-          message: 'Invalid administrator password credentials.',
-        };
-      }
+      const existing = adminUsers.find((candidate) => candidate.id === admin.id);
+      const authenticatedAdmin = withoutAdminPassword({
+        ...(existing || {
+          id: admin.id,
+          name: admin.name,
+          email: admin.email,
+          role: admin.role,
+          department: '',
+          employeeId: admin.employeeId,
+          phone: session.phone || '',
+          status: 'approved',
+          requestedAt: '',
+        }),
+        id: admin.id,
+        name: admin.name,
+        email: admin.email,
+        role: admin.role,
+        employeeId: admin.employeeId,
+        phone: session.phone || existing?.phone || '',
+        status: 'approved',
+      });
 
-      if (existing.status === 'pending') {
-        return {
-          success: false,
-          status: 'pending',
-          admin: existing,
-          message: 'Access Locked: Your admin registration is pending database authorization by the Master Super Admin. Access is denied until approved.',
-        };
-      }
-
-      if (existing.status === 'rejected') {
-        return {
-          success: false,
-          status: 'rejected',
-          admin: existing,
-          message: 'Access Denied: Your administrator access request was rejected by the Security Directorate.',
-        };
-      }
-
-      // Approved!
-      setCurrentAdmin(existing);
+      setCurrentAdmin(authenticatedAdmin);
       setLanguage('en');
-      localStorage.setItem(STORAGE_KEYS.CURRENT_ADMIN, JSON.stringify(existing));
-      broadcastSync({ currentAdmin: existing });
-
+      localStorage.setItem(STORAGE_KEYS.CURRENT_ADMIN, JSON.stringify(authenticatedAdmin));
+      broadcastSync({ currentAdmin: authenticatedAdmin });
       try {
         confetti({
           particleCount: 50,
@@ -1501,16 +1702,12 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
           origin: { y: 0.6 },
           colors: ['#00E5FF', '#00F59B', '#1D4E8F'],
         });
-      } catch {}
-
-      return {
-        success: true,
-        status: 'approved',
-        admin: existing,
-        message: `Welcome, ${existing.name}! Administrator session verified.`,
-      };
+      } catch {
+        // Confetti is non-essential to authentication.
+      }
+      return true;
     },
-    [adminUsers, broadcastSync]
+    [adminUsers, broadcastSync, setLanguage]
   );
 
   // Admin Registration Request (Saved with 'pending' status requiring database approval)
@@ -1520,7 +1717,6 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         id: `adm-${Date.now()}`,
         name: data.name.trim(),
         email: data.email.trim().toLowerCase(),
-        password: data.password || 'admin123',
         role: data.role,
         department: data.department.trim(),
         employeeId: data.employeeId.trim().toUpperCase(),
@@ -1540,7 +1736,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       setAdminUsers((prev) => {
         const filtered = prev.filter((a) => a.email.toLowerCase() !== newAdmin.email.toLowerCase());
-        const updated = [newAdmin, ...filtered];
+        const updated = withoutAdminPasswords([newAdmin, ...filtered]);
         localStorage.setItem(STORAGE_KEYS.ADMIN_USERS, JSON.stringify(updated));
         broadcastSync({ adminUsers: updated });
         return updated;
@@ -1557,6 +1753,7 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Admin Logout
   const logoutAdmin = useCallback(() => {
+    clearAdminSession();
     setCurrentAdmin(null);
     localStorage.removeItem(STORAGE_KEYS.CURRENT_ADMIN);
     broadcastSync({ currentAdmin: null });
@@ -1660,6 +1857,8 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Reset to defaults
   const resetToDefaults = () => {
+    clearDriverSession();
+    clearAdminSession();
     localStorage.clear();
     setLocations(INITIAL_LOCATIONS);
     setBookings(INITIAL_BOOKINGS);
@@ -1689,7 +1888,6 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         t,
         isGateOpen,
         gateStatusText,
-        demoUsers: DEMO_USERS,
         adminUsers,
         currentAdmin,
         isAdminAuthenticated,
@@ -1700,7 +1898,6 @@ export const ParkingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setSelectedLocationId,
         setSelectedVehicleId,
         loginUser,
-        loginAsDemoUser,
         signupUser,
         logoutUser,
         loginAdmin,

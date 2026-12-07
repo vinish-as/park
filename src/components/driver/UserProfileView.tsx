@@ -16,7 +16,6 @@ import {
   LogOut,
   Users,
   Layers,
-  RefreshCw,
 } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
 import { getLocalizedUserName } from '../../utils/translations';
@@ -320,14 +319,13 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ onSwitchPortal
           </button>
         </div>
 
-        {/* Biometric Toggle */}
         <div className="flex items-center justify-between py-1">
           <div className="flex items-center gap-2 text-[#0B1F3A] dark:text-[#F1F5F9]">
             <Fingerprint className="w-4 h-4 text-[#0E9F8E] dark:text-[#14B8A6]" />
-            <span className="text-[14px] font-medium">Biometric Quick-Unlock</span>
+            <span className="text-[14px] font-medium">Biometric sign-in</span>
           </div>
-          <span className="text-[12px] font-medium text-[#0E9F8E] dark:text-[#14B8A6]">
-            Active
+          <span className="text-[12px] font-medium text-[#5B6B7C] dark:text-[#94A3B8]">
+            Not configured
           </span>
         </div>
 

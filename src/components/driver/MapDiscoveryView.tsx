@@ -48,7 +48,10 @@ export const MapDiscoveryView: React.FC<MapDiscoveryViewProps> = ({
     setSelectedLocationId,
     toggleSlotStatus,
     isMongoConnected,
+    cameraState,
   } = useParking();
+
+  const isLiveTelemetryAvailable = cameraState.connected || isMongoConnected;
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
@@ -278,10 +281,17 @@ export const MapDiscoveryView: React.FC<MapDiscoveryViewProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#0E9F8E] dark:bg-[#14B8A6] animate-pulse" />
-                Live
-              </span>
+              {isLiveTelemetryAvailable ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#0E9F8E] dark:bg-[#14B8A6] animate-pulse" />
+                  Live
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#E5484D]/10 text-[#E5484D] border border-[#E5484D]/25">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#E5484D]" />
+                  Offline
+                </span>
+              )}
               <button
                 type="button"
                 className="text-[#5B6B7C] dark:text-[#94A3B8] p-1"
@@ -312,37 +322,52 @@ export const MapDiscoveryView: React.FC<MapDiscoveryViewProps> = ({
                       {sitLocation.name}
                     </h4>
                     <p className="text-[12px] text-[#5B6B7C] dark:text-[#94A3B8]">
-                      Valachil Campus · All 10 Live Slots
+                      {isLiveTelemetryAvailable
+                        ? 'Valachil Campus · All 10 Live Slots'
+                        : 'Valachil Campus · Live backend unavailable'}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[12px] font-medium">
-                    <span className="text-[#0E9F8E] dark:text-[#14B8A6]">
-                      {emptySlotsCount} free
+                  {isLiveTelemetryAvailable ? (
+                    <div className="flex items-center gap-1.5 text-[12px] font-medium">
+                      <span className="text-[#0E9F8E] dark:text-[#14B8A6]">
+                        {emptySlotsCount} free
+                      </span>
+                      <span className="text-[#5B6B7C]">·</span>
+                      <span className="text-[#F5A524]">
+                        {reservedSlotsCount} rsvd
+                      </span>
+                      <span className="text-[#5B6B7C]">·</span>
+                      <span className="text-[#E5484D]">
+                        {occupiedSlotsCount} full
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-[6px] bg-[#E5484D]/10 text-[#E5484D] border border-[#E5484D]/25 shrink-0">
+                      Feed Offline
                     </span>
-                    <span className="text-[#5B6B7C]">·</span>
-                    <span className="text-[#F5A524]">
-                      {reservedSlotsCount} rsvd
-                    </span>
-                    <span className="text-[#5B6B7C]">·</span>
-                    <span className="text-[#E5484D]">
-                      {occupiedSlotsCount} full
-                    </span>
-                  </div>
+                  )}
                 </div>
+
+                {!isLiveTelemetryAvailable && (
+                  <div className="px-2.5 py-1.5 rounded-[10px] bg-[#E5484D]/10 border border-[#E5484D]/25 text-[#E5484D] text-[11px] leading-snug">
+                    Live camera &amp; MongoDB telemetry unavailable. Waiting for backend connection.
+                  </div>
+                )}
 
                 {/* All 10 Campus Slots Live Grid */}
                 <div className="grid grid-cols-2 gap-2">
                   {sitSlots.slice(0, 10).map((slot, idx) => {
                     const isAvailable = slot.status === 'available';
                     const isReserved = slot.status === 'reserved';
-                    const isOccupied = slot.status === 'occupied';
 
                     return (
                       <div
                         key={slot.id || idx}
                         onClick={() => handleCycleSlotStatus(slot)}
                         className={`p-2 rounded-[12px] border transition-colors flex items-center justify-between text-[12px] bg-white dark:bg-[#1E293B] cursor-pointer hover:shadow-sm ${
-                          isAvailable
+                          !isLiveTelemetryAvailable
+                            ? 'border-[#DDE5EC] dark:border-[#334155] text-[#5B6B7C] dark:text-[#94A3B8]'
+                            : isAvailable
                             ? 'border-[#0E9F8E]/30 text-[#0E9F8E] dark:text-[#14B8A6]'
                             : isReserved
                             ? 'border-[#F5A524]/40 text-[#F5A524]'
@@ -370,7 +395,13 @@ export const MapDiscoveryView: React.FC<MapDiscoveryViewProps> = ({
                             <RefreshCw className="w-3 h-3" />
                           </button>
                           <span className="text-[10px] uppercase font-semibold">
-                            {isAvailable ? 'Free' : isReserved ? 'Rsvd' : 'Full'}
+                            {!isLiveTelemetryAvailable
+                              ? 'N/A'
+                              : isAvailable
+                              ? 'Free'
+                              : isReserved
+                              ? 'Rsvd'
+                              : 'Full'}
                           </span>
                         </div>
                       </div>

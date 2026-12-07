@@ -1,27 +1,586 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import twilio from 'twilio';
+import crypto from 'crypto';
 import { MongoClient, Db } from 'mongodb';
 
 // Load environment variables from .env
 dotenv.config();
 
 // Prevent server crash on external Twilio or Mongo API network errors
-process.on('uncaughtException', (err) => {
-  console.error('[Server UncaughtException Handler]:', err.message);
+process.on('uncaughtException', () => {
+  console.error('[Server UncaughtException Handler]: An unexpected server error occurred.');
 });
 
-process.on('unhandledRejection', (reason: any) => {
-  console.error('[Server UnhandledRejection Handler]:', reason?.message || reason);
+process.on('unhandledRejection', () => {
+  console.error('[Server UnhandledRejection Handler]: An unexpected asynchronous server error occurred.');
 });
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 5001;
 
-// Enable CORS and JSON parsing
-app.use(cors());
-app.use(express.json());
+// Allowed CORS origins (Vercel production + local Vite dev)
+const defaultAllowedOrigins = [
+  'https://park-flame-zeta.vercel.app',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+];
+const envAllowedOrigins = (process.env.CORS_ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+const allowedOrigins = new Set([...defaultAllowedOrigins, ...envAllowedOrigins]);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow same-origin / server-to-server proxy requests without Origin header
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error(`Origin ${origin} not permitted by CORS policy`));
+      }
+    },
+    methods: ['GET', 'POST', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  })
+);
+app.use(express.json({ limit: '64kb' }));
+
+// Security headers
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  next();
+});
+
+// ==========================================
+// Signed Session Auth & Authorization Layer
+// ==========================================
+interface AuthSession {
+  sub: string;
+  role: string;
+  isAdmin: boolean;
+  phone?: string;
+  exp: number;
+}
+
+interface AuthenticatedRequest extends Request {
+  auth?: AuthSession;
+}
+
+const EPHEMERAL_FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
+const configuredSessionSecret = process.env.API_SESSION_SECRET;
+if (
+  process.env.NODE_ENV === 'production' &&
+  (!configuredSessionSecret || configuredSessionSecret.length < 32)
+) {
+  throw new Error('Production requires an API_SESSION_SECRET of at least 32 characters.');
+}
+const SESSION_SECRET = configuredSessionSecret || EPHEMERAL_FALLBACK_SECRET;
+if (!configuredSessionSecret) {
+  console.warn('[Security Notice]: API_SESSION_SECRET not set in .env; using ephemeral session key (tokens reset on restart).');
+}
+
+function hashValue(val: string): string {
+  return crypto.createHmac('sha256', SESSION_SECRET).update(val).digest('hex');
+}
+
+function timingSafeStringEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(hashValue(a));
+  const bufB = Buffer.from(hashValue(b));
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+}
+
+function signSessionToken(payload: Omit<AuthSession, 'exp'>, ttlSeconds: number): string {
+  const fullPayload: AuthSession = {
+    ...payload,
+    exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+  };
+  const encoded = Buffer.from(JSON.stringify(fullPayload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifySessionToken(token: string): AuthSession | null {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 2) return null;
+    const [encoded, sig] = parts;
+    const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+    const sigBuf = Buffer.from(sig);
+    const expectedBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+      return null;
+    }
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as AuthSession;
+    if (!parsed || typeof parsed.exp !== 'number' || parsed.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function extractAuth(req: Request): AuthSession | null {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  return verifySessionToken(authHeader.slice(7).trim());
+}
+
+function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  const session = extractAuth(req);
+  if (!session) {
+    return res.status(401).json({
+      success: false,
+      error: 'Authentication required. Please sign in first.',
+    });
+  }
+  req.auth = session;
+  next();
+}
+
+function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  const session = req.auth || extractAuth(req);
+  if (!session) {
+    return res.status(401).json({
+      success: false,
+      error: 'Administrator authentication required.',
+    });
+  }
+  if (!session.isAdmin) {
+    return res.status(403).json({
+      success: false,
+      error: 'Forbidden: Administrator role required for this operation.',
+    });
+  }
+  req.auth = session;
+  next();
+}
+
+function isLoopbackRequest(req: Request): boolean {
+  if (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']) {
+    return false;
+  }
+  const ip = req.socket.remoteAddress || '';
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+}
+
+// Simple sliding-window rate limiter
+function createRateLimiter(maxRequests: number, windowMs: number) {
+  const buckets = new Map<string, number[]>();
+  return (req: Request, res: Response, next: NextFunction) => {
+    const clientIp =
+      String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.ip || 'unknown')
+        .split(',')[0]
+        .trim();
+    const now = Date.now();
+    const timestamps = (buckets.get(clientIp) || []).filter((ts) => now - ts < windowMs);
+    if (timestamps.length >= maxRequests) {
+      return res.status(429).json({
+        success: false,
+        error: 'Too many requests. Please wait and try again later.',
+      });
+    }
+    timestamps.push(now);
+    buckets.set(clientIp, timestamps);
+    next();
+  };
+}
+
+const authRateLimiter = createRateLimiter(20, 15 * 60 * 1000);
+const smsRateLimiter = createRateLimiter(20, 10 * 60 * 1000);
+
+// Server-side approved administrator registry (loaded strictly from .env; no default weak passwords)
+interface ServerAdminAccount {
+  id: string;
+  name: string;
+  email: string;
+  employeeId: string;
+  password: string;
+  phone?: string;
+  role: string;
+  status: 'approved' | 'pending' | 'rejected';
+}
+
+function getServerAdminAccounts(): ServerAdminAccount[] {
+  if (process.env.ADMIN_CREDENTIALS_JSON) {
+    try {
+      const parsed = JSON.parse(process.env.ADMIN_CREDENTIALS_JSON);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((a: any) => a && typeof a.password === 'string' && a.password.length >= 8);
+      }
+    } catch {
+      console.warn('[Security Notice]: Invalid ADMIN_CREDENTIALS_JSON format.');
+    }
+  }
+
+  const accounts: ServerAdminAccount[] = [];
+  if (process.env.ADMIN_ROOT_PASSWORD && process.env.ADMIN_ROOT_PASSWORD.length >= 8) {
+    accounts.push({
+      id: 'adm-root-1',
+      name: 'Prof. K. R. Shetty',
+      email: 'admin@sitmangaluru.edu.in',
+      employeeId: 'SIT-DIR-001',
+      password: process.env.ADMIN_ROOT_PASSWORD,
+      phone: process.env.ADMIN_ROOT_PHONE,
+      role: 'super_admin',
+      status: 'approved',
+    });
+  }
+  if (process.env.ADMIN_MANAGER_PASSWORD && process.env.ADMIN_MANAGER_PASSWORD.length >= 8) {
+    accounts.push({
+      id: 'adm-mgr-2',
+      name: 'Anand Rao',
+      email: 'anand.rao@sitmangaluru.edu.in',
+      employeeId: 'SIT-ENG-204',
+      password: process.env.ADMIN_MANAGER_PASSWORD,
+      phone: process.env.ADMIN_MANAGER_PHONE,
+      role: 'facility_manager',
+      status: 'approved',
+    });
+  }
+  return accounts;
+}
+
+// Server-side Admin Lockout & 2FA Challenge Store
+const adminLockouts = new Map<string, { attempts: number; lockedUntil: number }>();
+const pendingAdmin2FA = new Map<
+  string,
+  { adminId: string; email: string; otpHash: string; expiresAt: number; attempts: number }
+>();
+
+// Server-side Driver OTP Store
+const pendingDriverOtps = new Map<string, { otpHash: string; expiresAt: number; attempts: number }>();
+const otpRequestWindows = new Map<string, number[]>();
+
+function isOtpRequestLimited(key: string): boolean {
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const recent = (otpRequestWindows.get(key) || []).filter((timestamp) => now - timestamp < windowMs);
+  if (recent.length >= 5) {
+    otpRequestWindows.set(key, recent);
+    return true;
+  }
+  recent.push(now);
+  otpRequestWindows.set(key, recent);
+  return false;
+}
+
+function checkAdminLockout(key: string): number {
+  const rec = adminLockouts.get(key);
+  if (!rec) return 0;
+  const remaining = Math.ceil((rec.lockedUntil - Date.now()) / 1000);
+  if (remaining <= 0) {
+    if (rec.lockedUntil > 0) adminLockouts.delete(key);
+    return 0;
+  }
+  return remaining;
+}
+
+function recordAdminFailure(key: string): { locked: boolean; attemptsRemaining: number } {
+  const prev = adminLockouts.get(key) || { attempts: 0, lockedUntil: 0 };
+  const nextAttempts = prev.attempts + 1;
+  if (nextAttempts >= 5) {
+    adminLockouts.set(key, { attempts: nextAttempts, lockedUntil: Date.now() + 15 * 60 * 1000 });
+    return { locked: true, attemptsRemaining: 0 };
+  }
+  adminLockouts.set(key, { attempts: nextAttempts, lockedUntil: 0 });
+  return { locked: false, attemptsRemaining: 5 - nextAttempts };
+}
+
+// GET /api/auth/session - Verify active Bearer token session
+app.get('/api/auth/session', (req: Request, res: Response) => {
+  const session = extractAuth(req);
+  if (!session) {
+    return res.status(401).json({ success: false, authenticated: false });
+  }
+  return res.json({
+    success: true,
+    authenticated: true,
+    sub: session.sub,
+    role: session.role,
+    isAdmin: session.isAdmin,
+    phone: session.phone || null,
+  });
+});
+
+// POST /api/auth/admin-challenge - Step 1: Verify password server-side & issue 2FA OTP challenge
+app.post('/api/auth/admin-challenge', authRateLimiter, async (req: Request, res: Response) => {
+  const { email, password } = req.body as { email?: string; password?: string };
+  if (!email || !password) {
+    return res.status(400).json({ success: false, error: 'Email/ID and password are required.' });
+  }
+
+  const clean = email.trim().toLowerCase();
+  const accounts = getServerAdminAccounts();
+  if (accounts.length === 0) {
+    return res.status(503).json({
+      success: false,
+      error: 'Administrator credentials are not configured on the server (.env).',
+    });
+  }
+
+  const account = accounts.find(
+    (a) => a.email.toLowerCase() === clean || a.employeeId.toLowerCase() === clean
+  );
+  const lockoutKey = account?.id || clean;
+  const lockoutSecs = checkAdminLockout(lockoutKey);
+  if (lockoutSecs > 0) {
+    return res.status(429).json({
+      success: false,
+      error: `Account locked for ${Math.ceil(lockoutSecs / 60)}m due to consecutive failed attempts.`,
+    });
+  }
+
+  if (!account || !timingSafeStringEqual(account.password, password)) {
+    const failure = recordAdminFailure(lockoutKey);
+    return res.status(failure.locked ? 429 : 401).json({
+      success: false,
+      error: failure.locked
+        ? 'Account locked for 15 minutes due to 5 consecutive failed attempts.'
+        : `Invalid administrator credentials. ${failure.attemptsRemaining} attempt(s) remaining.`,
+    });
+  }
+
+  if (account.status !== 'approved') {
+    return res.status(403).json({
+      success: false,
+      error: 'Administrator account is pending authorization or declined.',
+    });
+  }
+
+  const smsEnabled = Boolean(
+    twilioClient &&
+    fromPhoneNumber &&
+    account.phone &&
+    process.env.ADMIN_2FA_SMS === 'true'
+  );
+  if (!smsEnabled && process.env.NODE_ENV === 'production') {
+    return res.status(503).json({
+      success: false,
+      error: 'Administrator SMS verification is not configured.',
+    });
+  }
+  if (isOtpRequestLimited(`admin:${account.id}`)) {
+    return res.status(429).json({
+      success: false,
+      error: 'Too many verification code requests. Please wait before trying again.',
+    });
+  }
+
+  const otpCode = crypto.randomInt(100000, 1000000).toString();
+  const challengeId = crypto.randomBytes(16).toString('hex');
+  pendingAdmin2FA.set(challengeId, {
+    adminId: account.id,
+    email: clean,
+    otpHash: hashValue(otpCode),
+    expiresAt: Date.now() + 5 * 60 * 1000,
+    attempts: 0,
+  });
+
+  let delivery: 'sms' | 'server_log' = 'server_log';
+  if (smsEnabled) {
+    try {
+      await sendSmsInternal(account.phone, `VisionPark Operator 2FA verification code: ${otpCode}. Valid for 5 minutes.`);
+      delivery = 'sms';
+    } catch {
+      pendingAdmin2FA.delete(challengeId);
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({
+          success: false,
+          error: 'Administrator SMS verification is temporarily unavailable.',
+        });
+      }
+    }
+  }
+  if (delivery === 'server_log' && process.env.NODE_ENV !== 'production') {
+    console.log(`[Admin 2FA Security Code] ${otpCode} (expires in 5m)`);
+  }
+
+  return res.json({
+    success: true,
+    challengeId,
+    delivery,
+    message:
+      delivery === 'sms'
+        ? '2FA verification code sent to registered administrator phone.'
+        : '2FA verification code generated on local operator console terminal.',
+  });
+});
+
+// POST /api/auth/admin-verify-2fa - Step 2: Verify 6-digit 2FA OTP & issue signed Admin token
+app.post('/api/auth/admin-verify-2fa', authRateLimiter, (req: Request, res: Response) => {
+  const { challengeId, email, code } = req.body as {
+    challengeId?: string;
+    email?: string;
+    code?: string;
+  };
+  if (!challengeId || !email || !code) {
+    return res.status(400).json({ success: false, error: 'Challenge ID, email, and 6-digit 2FA code are required.' });
+  }
+
+  const clean = email.trim().toLowerCase();
+  const challenge = pendingAdmin2FA.get(challengeId);
+  const lockoutKey = challenge?.adminId || clean;
+  const lockoutSecs = checkAdminLockout(lockoutKey);
+  if (lockoutSecs > 0) {
+    return res.status(429).json({
+      success: false,
+      error: `Account locked for ${Math.ceil(lockoutSecs / 60)}m due to consecutive failed attempts.`,
+    });
+  }
+
+  if (!challenge || challenge.email !== clean || challenge.expiresAt < Date.now()) {
+    pendingAdmin2FA.delete(challengeId);
+    return res.status(401).json({ success: false, error: '2FA challenge expired or invalid. Please sign in again.' });
+  }
+
+  if (!timingSafeStringEqual(challenge.otpHash, hashValue(code.trim()))) {
+    challenge.attempts += 1;
+    if (challenge.attempts >= 5) {
+      pendingAdmin2FA.delete(challengeId);
+    }
+    const failure = recordAdminFailure(lockoutKey);
+    return res.status(failure.locked ? 429 : 401).json({
+      success: false,
+      error: failure.locked
+        ? 'Account locked for 15 minutes due to 5 consecutive failed attempts.'
+        : 'Invalid 2FA verification code.',
+    });
+  }
+
+  pendingAdmin2FA.delete(challengeId);
+  adminLockouts.delete(lockoutKey);
+
+  const account = getServerAdminAccounts().find((a) => a.id === challenge.adminId);
+  if (!account || account.status !== 'approved') {
+    return res.status(403).json({ success: false, error: 'Administrator account is not authorized.' });
+  }
+
+  const token = signSessionToken(
+    { sub: account.id, role: account.role, isAdmin: true, phone: account.phone },
+    4 * 60 * 60
+  );
+  return res.json({
+    success: true,
+    token,
+    admin: {
+      id: account.id,
+      name: account.name,
+      email: account.email,
+      role: account.role,
+      employeeId: account.employeeId,
+      status: account.status,
+    },
+  });
+});
+
+// POST /api/auth/driver-request-otp - Request backend-generated 6-digit OTP for mobile number
+app.post('/api/auth/driver-request-otp', authRateLimiter, async (req: Request, res: Response) => {
+  const { phone } = req.body as { phone?: string };
+  const digits = (phone || '').replace(/\D/g, '');
+  if (digits.length !== 10) {
+    return res.status(400).json({ success: false, error: 'Enter a valid 10-digit mobile number.' });
+  }
+
+  const formattedPhone = formatToE164(phone!);
+  const smsEnabled = Boolean(
+    twilioClient &&
+    fromPhoneNumber &&
+    process.env.DRIVER_OTP_SMS === 'true'
+  );
+  if (!smsEnabled && process.env.NODE_ENV === 'production') {
+    return res.status(503).json({
+      success: false,
+      error: 'Driver SMS verification is not configured.',
+    });
+  }
+  if (isOtpRequestLimited(`driver:${formattedPhone}`)) {
+    return res.status(429).json({
+      success: false,
+      error: 'Too many verification code requests. Please wait before trying again.',
+    });
+  }
+
+  const otpCode = crypto.randomInt(100000, 1000000).toString();
+  pendingDriverOtps.set(formattedPhone, {
+    otpHash: hashValue(otpCode),
+    expiresAt: Date.now() + 5 * 60 * 1000,
+    attempts: 0,
+  });
+
+  let delivery: 'sms' | 'server_log' = 'server_log';
+  if (smsEnabled) {
+    try {
+      await sendSmsInternal(formattedPhone, `Your VisionPark login OTP is ${otpCode}. Valid for 5 minutes.`);
+      delivery = 'sms';
+    } catch {
+      pendingDriverOtps.delete(formattedPhone);
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({
+          success: false,
+          error: 'Driver SMS verification is temporarily unavailable.',
+        });
+      }
+    }
+  }
+  if (delivery === 'server_log' && process.env.NODE_ENV !== 'production') {
+    console.log(`[Driver OTP] ${otpCode} (expires in 5m)`);
+  }
+
+  return res.json({
+    success: true,
+    delivery,
+    phone: formattedPhone,
+    message:
+      delivery === 'sms'
+        ? '6-digit verification OTP sent via SMS.'
+        : '6-digit verification OTP generated on backend server log.',
+  });
+});
+
+// POST /api/auth/driver-verify-otp - Verify backend OTP & issue signed Driver Bearer token
+app.post('/api/auth/driver-verify-otp', authRateLimiter, (req: Request, res: Response) => {
+  const { phone, otp } = req.body as { phone?: string; otp?: string };
+  if (!phone || !otp) {
+    return res.status(400).json({ success: false, error: 'Phone number and 6-digit OTP are required.' });
+  }
+
+  const formattedPhone = formatToE164(phone);
+  const record = pendingDriverOtps.get(formattedPhone);
+  if (!record || record.expiresAt < Date.now()) {
+    pendingDriverOtps.delete(formattedPhone);
+    return res.status(401).json({ success: false, error: 'OTP expired or not requested. Please resend OTP.' });
+  }
+
+  if (!timingSafeStringEqual(record.otpHash, hashValue(otp.trim()))) {
+    record.attempts += 1;
+    if (record.attempts >= 5) {
+      pendingDriverOtps.delete(formattedPhone);
+      return res.status(429).json({ success: false, error: 'Too many invalid OTP attempts. Request a new OTP.' });
+    }
+    return res.status(401).json({ success: false, error: 'Invalid verification code.' });
+  }
+
+  pendingDriverOtps.delete(formattedPhone);
+
+  const token = signSessionToken(
+    { sub: `driver:${formattedPhone}`, phone: formattedPhone, role: 'driver', isAdmin: false },
+    12 * 60 * 60
+  );
+  return res.json({
+    success: true,
+    token,
+    phone: formattedPhone,
+    role: 'driver',
+  });
+});
 
 // ==========================================
 // MongoDB Connection Manager (Local MongoDB / Compass)
@@ -40,8 +599,19 @@ let isMongoConnected = false;
 let mongoLastError: string | null = null;
 let activeCollectionName = 'entries';
 
+interface LocalMongoSlot {
+  slotNumber: number;
+  slotId: string;
+  number: string;
+  status: 'available' | 'occupied' | 'reserved';
+  isOccupied: boolean;
+  currentPlate: string | null;
+  occupiedSince?: string;
+  updatedAt: string;
+}
+
 // Local in-memory store for slots 1-4 (defaults to completely empty / available)
-let localMongoSlots = [
+let localMongoSlots: LocalMongoSlot[] = [
   { slotNumber: 1, slotId: 'sit-s1', number: 'Slot 01', status: 'available', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
   { slotNumber: 2, slotId: 'sit-s2', number: 'Slot 02', status: 'available', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
   { slotNumber: 3, slotId: 'sit-s3', number: 'Slot 03', status: 'available', isOccupied: false, currentPlate: null, updatedAt: new Date().toISOString() },
@@ -57,7 +627,7 @@ export async function connectToMongoDB(): Promise<MongoClient | null> {
   }
 
   try {
-    console.log(`[MongoDB]: Connecting to local MongoDB server at ${MONGODB_URI}...`);
+    console.log('[MongoDB]: Connecting to the configured MongoDB server...');
     client = new MongoClient(MONGODB_URI, {
       serverSelectionTimeoutMS: 5000,
       connectTimeoutMS: 5000,
@@ -79,10 +649,10 @@ export async function connectToMongoDB(): Promise<MongoClient | null> {
 
     console.log(`🍃 [MongoDB Ready]: Collections [entries, slot_status, booking, vehicles] active in "${MONGODB_DB_NAME}".`);
     return client;
-  } catch (err: any) {
+  } catch {
     isMongoConnected = false;
-    mongoLastError = err?.message || 'Failed to connect to local MongoDB database';
-    console.error('⚠️ [MongoDB Connection Error]:', mongoLastError);
+    mongoLastError = 'MongoDB connection failed. Check the server configuration and logs.';
+    console.error('⚠️ [MongoDB Connection Error]: Connection to the configured database failed.');
     return null;
   }
 }
@@ -94,8 +664,8 @@ export async function disconnectFromMongoDB(): Promise<void> {
       await client.close();
       isMongoConnected = false;
       console.log('🍃 [MongoDB]: Disconnected from MongoDB server.');
-    } catch (err) {
-      console.dir(err);
+    } catch {
+      console.error('[MongoDB]: Failed to disconnect cleanly.');
     }
   }
 }
@@ -122,13 +692,14 @@ let twilioClient: twilio.Twilio | null = null;
 if (accountSid && authToken) {
   try {
     twilioClient = twilio(accountSid, authToken);
-  } catch (initErr) {
-    console.error('Failed to initialize Twilio client:', initErr);
+  } catch {
+    console.error('Failed to initialize the Twilio client.');
   }
 }
 
-// Map of active scheduled timers for bookings
+// Map of active scheduled timers & booking ownership metadata
 const scheduledAlerts = new Map<string, NodeJS.Timeout>();
+const bookingOwners = new Map<string, { ownerId: string; ownerPhone: string }>();
 
 // Helper to format phone number to E.164 with international country code
 function formatToE164(phone: string): string {
@@ -139,20 +710,33 @@ function formatToE164(phone: string): string {
 }
 
 // Health and Status Check
-app.get('/api/status', async (_req: Request, res: Response) => {
+app.get('/api/status', async (req: Request, res: Response) => {
+  const auth = extractAuth(req);
+  const isAdmin = Boolean(auth?.isAdmin);
   let collectionCounts: Record<string, number> = {};
-  if (isMongoConnected && mongoDb) {
+
+  if (isAdmin && isMongoConnected && mongoDb) {
     try {
       const collections = ['entries', 'slot_status', 'booking', 'vehicles'];
       for (const c of collections) {
         collectionCounts[c] = await mongoDb.collection(c).countDocuments();
       }
-    } catch (e) {
+    } catch {
       // ignore
     }
   }
 
-  res.json({
+  if (!isAdmin) {
+    return res.json({
+      status: 'online',
+      server: 'SmartPark Gateway',
+      twilioConfigured: !!(twilioClient && fromPhoneNumber),
+      mongoConfigured: isMongoConnected,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  return res.json({
     status: 'online',
     server: 'SmartPark Twilio & MongoDB Gateway',
     twilioConfigured: !!(twilioClient && fromPhoneNumber),
@@ -173,8 +757,20 @@ app.get('/api/status', async (_req: Request, res: Response) => {
 // ==========================================
 
 // 1. GET /api/mongodb/status - Status of MongoDB Compass / Server connection
-app.get('/api/mongodb/status', async (_req: Request, res: Response) => {
+app.get('/api/mongodb/status', async (req: Request, res: Response) => {
+  const auth = extractAuth(req);
+  const isAdmin = Boolean(auth?.isAdmin);
   const hasPlaceholders = MONGODB_URI.includes('<db_username>') || MONGODB_URI.includes('<db_password>');
+
+  if (!isAdmin) {
+    return res.json({
+      connected: isMongoConnected,
+      slotsManaged: [1, 2, 3, 4],
+      untouchedSlots: [5, 6],
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   let collectionCounts: Record<string, number> = {};
   if (isMongoConnected && mongoDb) {
     try {
@@ -182,12 +778,12 @@ app.get('/api/mongodb/status', async (_req: Request, res: Response) => {
       for (const c of collections) {
         collectionCounts[c] = await mongoDb.collection(c).countDocuments();
       }
-    } catch (e) {
+    } catch {
       // ignore
     }
   }
 
-  res.json({
+  return res.json({
     connected: isMongoConnected,
     uriConfigured: !hasPlaceholders,
     hasPlaceholders,
@@ -196,7 +792,6 @@ app.get('/api/mongodb/status', async (_req: Request, res: Response) => {
     collections: ['entries', 'slot_status', 'booking', 'vehicles'],
     collectionCounts,
     clusterHost: 'localhost:27017 (MongoDB Compass)',
-    uri: MONGODB_URI.replace(/\/\/.*@/, '//***@'),
     error: mongoLastError,
     slotsManaged: [1, 2, 3, 4],
     untouchedSlots: [5, 6],
@@ -226,8 +821,21 @@ function parseSlotStatusValue(val: any): { isOccupied: boolean; isReserved: bool
   return { isOccupied: false, isReserved: false, status: 'available' };
 }
 
-// 2. GET /api/mongodb/slots - Fetch live status for Slots 1, 2, 3, 4 from 'entries' (or fallback collections)
-app.get('/api/mongodb/slots', async (_req: Request, res: Response) => {
+// 2. GET /api/mongodb/slots - Fetch live status for Slots 1, 2, 3, 4 (strips PII/plates for public callers)
+app.get('/api/mongodb/slots', async (req: Request, res: Response) => {
+  const isAdmin = Boolean(extractAuth(req)?.isAdmin);
+  const sanitizeSlots = (slots: LocalMongoSlot[]) =>
+    isAdmin
+      ? slots
+      : slots.map(({ slotNumber, slotId, number, status, isOccupied, updatedAt }) => ({
+          slotNumber,
+          slotId,
+          number,
+          status,
+          isOccupied,
+          updatedAt,
+        }));
+
   try {
     if (isMongoConnected && mongoDb) {
       // Prioritize 'entries' collection as specified, then fallback to 'slots', 'parking_slots', etc.
@@ -245,7 +853,7 @@ app.get('/api/mongodb/slots', async (_req: Request, res: Response) => {
             activeCollectionName = collName;
             break;
           }
-        } catch (e) {
+        } catch {
           // ignore error and check next collection
         }
       }
@@ -253,11 +861,12 @@ app.get('/api/mongodb/slots', async (_req: Request, res: Response) => {
       // If MongoDB has no documents, check if Python Camera detection server (port 5000) is active
       if (docs.length === 0) {
         try {
-          const camResp = await fetch('http://127.0.0.1:5000/api/status', { signal: AbortSignal.timeout(1200) });
+          const cameraUrl = process.env.CAMERA_URL || 'http://127.0.0.1:5000/api/status';
+          const camResp = await fetch(cameraUrl, { signal: AbortSignal.timeout(1200) });
           if (camResp.ok) {
             const camData: any = await camResp.json();
             if (camData?.slots && Array.isArray(camData.slots)) {
-              const liveCamSlots = [1, 2, 3, 4].map((num) => {
+              const liveCamSlots: LocalMongoSlot[] = [1, 2, 3, 4].map((num) => {
                 const cs = camData.slots.find((s: any) => s.kind === 'car' && s.id === num);
                 const isOcc = cs?.status === 'OCCUPIED';
                 return {
@@ -266,7 +875,7 @@ app.get('/api/mongodb/slots', async (_req: Request, res: Response) => {
                   number: `Slot 0${num}`,
                   status: isOcc ? 'occupied' : 'available',
                   isOccupied: isOcc,
-                  currentPlate: isOcc ? (cs.plate || 'AI Vehicle Detected') : null,
+                  currentPlate: isOcc ? (cs.plate || null) : null,
                   updatedAt: new Date().toISOString(),
                 };
               });
@@ -274,10 +883,8 @@ app.get('/api/mongodb/slots', async (_req: Request, res: Response) => {
                 success: true,
                 connected: true,
                 source: 'python_camera_gateway',
-                dbName: MONGODB_DB_NAME,
-                collection: 'live_camera_yolo',
-                slots: liveCamSlots,
-                rawDocsCount: camData.slots.length,
+                slots: sanitizeSlots(liveCamSlots),
+                ...(isAdmin ? { dbName: MONGODB_DB_NAME, collection: 'live_camera_yolo', rawDocsCount: camData.slots.length } : {}),
                 timestamp: new Date().toISOString(),
               });
             }
@@ -299,7 +906,7 @@ app.get('/api/mongodb/slots', async (_req: Request, res: Response) => {
       const docWithEntriesArray = docs.find((d: any) => Array.isArray(d.entries) || Array.isArray(d.slots));
       const flattenedDocs = docWithEntriesArray ? (docWithEntriesArray.entries || docWithEntriesArray.slots) : docs;
 
-      const slots1to4 = [1, 2, 3, 4].map((num) => {
+      const slots1to4: LocalMongoSlot[] = [1, 2, 3, 4].map((num) => {
         // Option A: Check single consolidated document fields (slot1, slot2, s1, etc.)
         if (consolidatedDoc) {
           const rawVal =
@@ -318,7 +925,7 @@ app.get('/api/mongodb/slots', async (_req: Request, res: Response) => {
               number: `Slot 0${num}`,
               status: parsed.status,
               isOccupied: parsed.isOccupied,
-              currentPlate: parsed.isOccupied ? (consolidatedDoc[`plate${num}`] || `KA 19 ${num === 2 ? 'AB 2024' : 'MG 4412'}`) : null,
+              currentPlate: parsed.isOccupied ? (consolidatedDoc[`plate${num}`] || null) : null,
               occupiedSince: parsed.isOccupied ? (consolidatedDoc[`occupiedSince${num}`] || '08:30 AM') : undefined,
               updatedAt: consolidatedDoc.updatedAt ? new Date(consolidatedDoc.updatedAt).toISOString() : new Date().toISOString(),
             };
@@ -372,7 +979,7 @@ app.get('/api/mongodb/slots', async (_req: Request, res: Response) => {
             number: `Slot 0${num}`,
             status: parsed.status,
             isOccupied: parsed.isOccupied,
-            currentPlate: parsed.isOccupied ? (doc.currentPlate || (doc.plate && doc.plate !== 'UNKNOWN' ? doc.plate : (num === 2 ? 'KA 19 AB 2024' : 'KA 19 MG 4412'))) : (parsed.isReserved ? (doc.currentPlate || doc.plate || 'Reserved') : null),
+            currentPlate: parsed.isOccupied ? (doc.currentPlate || (doc.plate && doc.plate !== 'UNKNOWN' ? doc.plate : null)) : (parsed.isReserved ? (doc.currentPlate || doc.plate || 'Reserved') : null),
             occupiedSince: parsed.isOccupied ? (doc.occupiedSince || (doc.time ? new Date(doc.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now')) : undefined,
             updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : (doc.time ? new Date(doc.time).toISOString() : new Date().toISOString()),
           };
@@ -397,10 +1004,8 @@ app.get('/api/mongodb/slots', async (_req: Request, res: Response) => {
         success: true,
         connected: true,
         source: 'mongodb',
-        dbName: MONGODB_DB_NAME,
-        collection: usedColl,
-        slots: slots1to4,
-        rawDocsCount: docs.length,
+        slots: sanitizeSlots(slots1to4),
+        ...(isAdmin ? { dbName: MONGODB_DB_NAME, collection: usedColl, rawDocsCount: docs.length } : {}),
         timestamp: new Date().toISOString(),
       });
     } else {
@@ -409,22 +1014,23 @@ app.get('/api/mongodb/slots', async (_req: Request, res: Response) => {
         success: true,
         connected: false,
         source: 'local_fallback',
-        message: mongoLastError || 'MongoDB not yet connected. Using synchronized buffer for slots 1-4.',
-        slots: localMongoSlots,
+        message: 'MongoDB database not currently connected.',
+        slots: sanitizeSlots(localMongoSlots),
         timestamp: new Date().toISOString(),
       });
     }
-  } catch (err: any) {
+  } catch {
     return res.status(500).json({
       success: false,
-      error: err.message,
-      slots: localMongoSlots,
+      error: 'MongoDB slot query failed.',
+      slots: sanitizeSlots(localMongoSlots),
     });
   }
 });
 
-// 2b. GET /api/camera/status - Live Python AI Camera gateway bridge (Port 5000)
-app.get('/api/camera/status', async (_req: Request, res: Response) => {
+// 2b. GET /api/camera/status - Live Python AI Camera gateway bridge (Port 5000, strips license plates for non-admins)
+app.get('/api/camera/status', async (req: Request, res: Response) => {
+  const isAdmin = Boolean(extractAuth(req)?.isAdmin);
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3000);
@@ -434,15 +1040,35 @@ app.get('/api/camera/status', async (_req: Request, res: Response) => {
     if (!resp.ok) {
       return res.status(resp.status).json({ success: false, error: `Camera returned HTTP ${resp.status}` });
     }
-    const data = await resp.json();
+    const rawData: any = await resp.json();
+    const data = isAdmin
+      ? rawData
+      : {
+          car: {
+            occupied: typeof rawData?.car?.occupied === 'number' ? rawData.car.occupied : 0,
+            total: typeof rawData?.car?.total === 'number' ? rawData.car.total : 0,
+          },
+          bike: {
+            occupied: typeof rawData?.bike?.occupied === 'number' ? rawData.bike.occupied : 0,
+            total: typeof rawData?.bike?.total === 'number' ? rawData.bike.total : 0,
+          },
+          slots: Array.isArray(rawData?.slots)
+            ? rawData.slots.map((s: any) => ({
+                id: s.id,
+                kind: s.kind,
+                status: s.status,
+                plate: null,
+              }))
+            : [],
+        };
     return res.json({ success: true, connected: true, data });
-  } catch (err: any) {
-    return res.status(503).json({ success: false, connected: false, error: err?.message || 'Camera server offline' });
+  } catch {
+    return res.status(503).json({ success: false, connected: false, error: 'Camera server offline.' });
   }
 });
 
-// 3. POST /api/mongodb/slots/update and /api/mongodb/entries/update - Update status of Slot 1, 2, 3, or 4 in MongoDB
-app.post(['/api/mongodb/slots/update', '/api/mongodb/entries/update'], async (req: Request, res: Response) => {
+// 3. POST /api/mongodb/slots/update and /api/mongodb/entries/update - Update status of Slot 1, 2, 3, or 4 in MongoDB (Admin only)
+app.post(['/api/mongodb/slots/update', '/api/mongodb/entries/update'], requireAuth, requireAdmin, async (req: Request, res: Response) => {
   const { slotNumber, slot, slotId, status, isOccupied, currentPlate } = req.body as {
     slotNumber?: number | string;
     slot?: number | string;
@@ -469,7 +1095,7 @@ app.post(['/api/mongodb/slots/update', '/api/mongodb/entries/update'], async (re
   const normalizedStatus = status === 'empty' ? 'available' : status;
   const determinedOccupied = isOccupied !== undefined ? Boolean(isOccupied) : normalizedStatus === 'occupied';
   const determinedStatus = normalizedStatus || (determinedOccupied ? 'occupied' : 'available');
-  const plateToSet = determinedOccupied ? (currentPlate || (num === 2 ? 'KA 19 AB 2024' : 'KA 19 MG 4412')) : null;
+  const plateToSet = determinedOccupied ? (currentPlate?.trim() || null) : null;
 
   try {
     if (isMongoConnected && mongoDb) {
@@ -556,14 +1182,14 @@ app.post(['/api/mongodb/slots/update', '/api/mongodb/entries/update'], async (re
       },
       source: isMongoConnected ? 'mongodb' : 'local_fallback',
     });
-  } catch (err: any) {
-    console.error('[MongoDB Update Error]:', err);
-    return res.status(500).json({ success: false, error: err.message });
+  } catch {
+    console.error('[MongoDB Update Error]: Slot status update failed.');
+    return res.status(500).json({ success: false, error: 'MongoDB slot update failed.' });
   }
 });
 
-// 4. GET /api/mongodb/collections - List collections and counts in smart_parking
-app.get('/api/mongodb/collections', async (_req: Request, res: Response) => {
+// 4. GET /api/mongodb/collections - List collections and counts in smart_parking (Admin only)
+app.get('/api/mongodb/collections', requireAuth, requireAdmin, async (_req: Request, res: Response) => {
   if (!isMongoConnected || !mongoDb) {
     return res.status(503).json({
       success: false,
@@ -587,16 +1213,17 @@ app.get('/api/mongodb/collections', async (_req: Request, res: Response) => {
       collections: results,
       timestamp: new Date().toISOString(),
     });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message });
+  } catch {
+    return res.status(500).json({ success: false, error: 'MongoDB collection query failed.' });
   }
 });
 
-// 5. GET /api/mongodb/collection/:name - Get documents from a specific collection in smart_parking
-app.get('/api/mongodb/collection/:name', async (req: Request, res: Response) => {
-  const collName = req.params.name;
+// 5. GET /api/mongodb/collection/:name - Get documents from a specific collection in smart_parking (Admin only)
+app.get('/api/mongodb/collection/:name', requireAuth, requireAdmin, async (req: Request, res: Response) => {
+  const rawParam = req.params.name;
+  const collName = Array.isArray(rawParam) ? rawParam[0] : rawParam;
   const allowed = ['entries', 'slot_status', 'booking', 'vehicles', 'slots'];
-  if (!allowed.includes(collName)) {
+  if (!collName || !allowed.includes(collName)) {
     return res.status(400).json({
       success: false,
       error: `Invalid collection name. Allowed: ${allowed.join(', ')}`,
@@ -620,17 +1247,31 @@ app.get('/api/mongodb/collection/:name', async (req: Request, res: Response) => 
       documents: docs,
       timestamp: new Date().toISOString(),
     });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message });
+  } catch {
+    return res.status(500).json({ success: false, error: 'MongoDB document query failed.' });
   }
 });
 
-// 6. POST /api/mongodb/configure - Dynamically set MongoDB credentials / URI and reconnect
-app.post('/api/mongodb/configure', async (req: Request, res: Response) => {
+// 6. POST /api/mongodb/configure - Disabled publicly; local loopback + Admin + explicit opt-in only
+app.post('/api/mongodb/configure', requireAuth, requireAdmin, async (req: Request, res: Response) => {
+  if (process.env.ALLOW_LOCAL_DB_RECONFIG !== 'true' || !isLoopbackRequest(req)) {
+    return res.status(403).json({
+      success: false,
+      error: 'Database reconfiguration is disabled over remote/public connections.',
+    });
+  }
+
   const { uri, username, password } = req.body as { uri?: string; username?: string; password?: string };
 
   if (uri && uri.trim()) {
-    MONGODB_URI = uri.trim();
+    const trimmedUri = uri.trim();
+    if (!trimmedUri.startsWith('mongodb://127.0.0.1') && !trimmedUri.startsWith('mongodb://localhost')) {
+      return res.status(400).json({
+        success: false,
+        error: 'Only local MongoDB URIs (127.0.0.1 or localhost) are permitted.',
+      });
+    }
+    MONGODB_URI = trimmedUri;
   } else if (username && password) {
     MONGODB_URI = `mongodb://${encodeURIComponent(username.trim())}:${encodeURIComponent(password.trim())}@127.0.0.1:27017/${MONGODB_DB_NAME}`;
   } else {
@@ -650,13 +1291,13 @@ app.post('/api/mongodb/configure', async (req: Request, res: Response) => {
       host: 'localhost:27017',
       error: mongoLastError,
     });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message });
+  } catch {
+    return res.status(500).json({ success: false, error: 'MongoDB configuration failed.' });
   }
 });
 
-// 7. POST /api/mongodb/reconnect - Trigger reconnection attempt to MongoDB
-app.post('/api/mongodb/reconnect', async (_req: Request, res: Response) => {
+// 7. POST /api/mongodb/reconnect - Trigger reconnection attempt to MongoDB (Admin only)
+app.post('/api/mongodb/reconnect', requireAuth, requireAdmin, async (_req: Request, res: Response) => {
   try {
     await connectToMongoDB();
     return res.json({
@@ -665,8 +1306,8 @@ app.post('/api/mongodb/reconnect', async (_req: Request, res: Response) => {
       dbName: MONGODB_DB_NAME,
       error: mongoLastError,
     });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message });
+  } catch {
+    return res.status(500).json({ success: false, error: 'MongoDB reconnect failed.' });
   }
 });
 
@@ -679,28 +1320,26 @@ async function sendSmsInternal(to: string, message: string, channel: 'sms' | 'wh
   const formattedTo = formatToE164(to);
 
   if (channel === 'whatsapp') {
-    console.log(`[Twilio WhatsApp Messenger] Sending to whatsapp:${formattedTo}: "${message.slice(0, 60)}..."`);
     const result = await twilioClient.messages.create({
       body: message,
       from: 'whatsapp:+14155238886', // Official Twilio Sandbox WhatsApp number
       to: `whatsapp:${formattedTo}`,
     });
-    console.log(`[Twilio WhatsApp] Sent. SID: ${result.sid}`);
+    console.log(`[Twilio WhatsApp] Message sent with SID ${result.sid}`);
     return { sid: result.sid, to: formattedTo, channel: 'whatsapp', status: result.status };
   } else {
-    console.log(`[Twilio Cellular SMS] Sending to ${formattedTo}: "${message.slice(0, 60)}..."`);
     const result = await twilioClient.messages.create({
       body: message,
       from: fromPhoneNumber,
       to: formattedTo,
     });
-    console.log(`[Twilio SMS] Sent to Messenger Inbox. SID: ${result.sid}`);
+    console.log(`[Twilio SMS] Message sent with SID ${result.sid}`);
     return { sid: result.sid, to: formattedTo, channel: 'sms', status: result.status };
   }
 }
 
-// POST endpoint to send an immediate SMS or WhatsApp Messenger message
-app.post('/api/send-sms', async (req: Request, res: Response) => {
+// POST endpoint to send an immediate SMS or WhatsApp Messenger message (Admin only + rate limited)
+app.post('/api/send-sms', requireAuth, requireAdmin, smsRateLimiter, async (req: Request, res: Response) => {
   const { to, message, channel = 'sms' } = req.body as { to?: string; message?: string; channel?: 'sms' | 'whatsapp' };
 
   if (!to || !message) {
@@ -708,6 +1347,15 @@ app.post('/api/send-sms', async (req: Request, res: Response) => {
       success: false,
       error: 'Missing required parameters: "to" (phone number) and "message" are both required.',
     });
+  }
+  if (message.trim().length > 320) {
+    return res.status(400).json({
+      success: false,
+      error: 'Message exceeds maximum length of 320 characters.',
+    });
+  }
+  if (channel !== 'sms' && channel !== 'whatsapp') {
+    return res.status(400).json({ success: false, error: 'Unsupported messaging channel.' });
   }
 
   try {
@@ -719,9 +1367,9 @@ app.post('/api/send-sms', async (req: Request, res: Response) => {
       to: result.to,
       channel: result.channel,
     });
-  } catch (error: any) {
-    console.error('[Twilio SMS Error]:', error);
-    const errorMessage = error?.message || 'Failed to send message via Twilio';
+  } catch {
+    console.error('[Twilio SMS Error]: Message dispatch failed.');
+    const errorMessage = 'Failed to send message via Twilio.';
     return res.status(500).json({
       success: false,
       error: errorMessage,
@@ -729,9 +1377,71 @@ app.post('/api/send-sms', async (req: Request, res: Response) => {
   }
 });
 
-// POST endpoint: /api/bookings and /api/send-booking-sms
-// Automatically dispatches SMS confirmation message upon completing a booking
-app.post(['/api/bookings', '/api/send-booking-sms'], async (req: Request, res: Response) => {
+// Helper to enforce booking and phone ownership for non-admin drivers
+async function checkBookingAndPhoneOwnership(
+  bookingId: string | undefined,
+  targetPhone: string | undefined,
+  auth: AuthSession,
+  allowNewBooking = false
+): Promise<{ allowed: boolean; error?: string }> {
+  if (auth.isAdmin) {
+    return { allowed: true };
+  }
+
+  if (targetPhone) {
+    if (!auth.phone || formatToE164(targetPhone) !== formatToE164(auth.phone)) {
+      return {
+        allowed: false,
+        error: 'Forbidden: Drivers can only trigger bookings or SMS alerts for their own verified mobile number.',
+      };
+    }
+  }
+
+  if (bookingId) {
+    const cachedOwner = bookingOwners.get(bookingId);
+    if (cachedOwner) {
+      if (cachedOwner.ownerId !== auth.sub) {
+        return {
+          allowed: false,
+          error: 'Forbidden: You do not own this booking.',
+        };
+      }
+    } else if (isMongoConnected && mongoDb) {
+      try {
+        const existing = await mongoDb.collection('booking').findOne({ id: bookingId });
+        if (existing) {
+          if (existing.ownerId !== auth.sub) {
+            return {
+              allowed: false,
+              error: 'Forbidden: Booking ownership could not be verified.',
+            };
+          }
+        } else if (!allowNewBooking) {
+          return {
+            allowed: false,
+            error: 'Forbidden: Booking does not exist or ownership could not be verified.',
+          };
+        }
+      } catch {
+        return {
+          allowed: false,
+          error: 'Booking ownership could not be verified.',
+        };
+      }
+    } else if (!allowNewBooking) {
+      return {
+        allowed: false,
+        error: 'Booking ownership could not be verified.',
+      };
+    }
+  }
+
+  return { allowed: true };
+}
+
+// POST endpoint: /api/bookings and /api/send-booking-sms (Authenticated Driver/Admin + ownership check + rate limited)
+app.post(['/api/bookings', '/api/send-booking-sms'], requireAuth, smsRateLimiter, async (req: AuthenticatedRequest, res: Response) => {
+  const auth = req.auth!;
   const { bookingDetails, userPhone, userName, channel = 'sms' } = req.body as {
     bookingDetails?: {
       id?: string;
@@ -740,14 +1450,15 @@ app.post(['/api/bookings', '/api/send-booking-sms'], async (req: Request, res: R
       slotNumber?: string;
       locationName?: string;
       endTime?: string;
-      [key: string]: any;
+      vehiclePlate?: string;
+      durationHours?: number;
+      totalAmount?: number;
     };
     userPhone?: string;
     userName?: string;
     channel?: 'sms' | 'whatsapp';
   };
 
-  // 1. Validate user phone number
   if (!userPhone || !userPhone.trim()) {
     return res.status(400).json({
       success: false,
@@ -755,12 +1466,20 @@ app.post(['/api/bookings', '/api/send-booking-sms'], async (req: Request, res: R
     });
   }
 
-  // 2. Validate booking details
   if (!bookingDetails) {
     return res.status(400).json({
       success: false,
       error: 'Booking details payload is required.',
     });
+  }
+  if (channel !== 'sms' && channel !== 'whatsapp') {
+    return res.status(400).json({ success: false, error: 'Unsupported messaging channel.' });
+  }
+
+  const refId = bookingDetails.id || `BK-${Date.now().toString().slice(-6)}`;
+  const ownership = await checkBookingAndPhoneOwnership(refId, userPhone, auth, true);
+  if (!ownership.allowed) {
+    return res.status(403).json({ success: false, error: ownership.error });
   }
 
   const name = userName?.trim() || 'Driver';
@@ -774,44 +1493,43 @@ app.post(['/api/bookings', '/api/send-booking-sms'], async (req: Request, res: R
     (bookingDetails.endTime
       ? `${new Date(bookingDetails.endTime).toLocaleDateString()} ${new Date(bookingDetails.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
       : new Date().toLocaleDateString());
-  const refId = bookingDetails.id || `BK-${Date.now().toString().slice(-6)}`;
 
-  // Exact required format:
-  // "Hi [userName], your booking for [bookingDetails.serviceName] on [bookingDetails.date] is confirmed! Reference ID: [bookingDetails.id]."
   const confirmationMessage = `Hi ${name}, your booking for ${service} on ${dateStr} is confirmed! Reference ID: ${refId}.`;
 
   try {
     const formattedPhone = formatToE164(userPhone);
+    bookingOwners.set(refId, { ownerId: auth.sub, ownerPhone: formattedPhone });
+
     const result = await sendSmsInternal(formattedPhone, confirmationMessage, channel);
 
     // Schedule 5-minute expiry alert if endTime is provided
-    if (bookingDetails.endTime && bookingDetails.id) {
+    if (bookingDetails.endTime) {
       const endMs = new Date(bookingDetails.endTime).getTime();
       const nowMs = Date.now();
       const triggerMs = endMs - 5 * 60 * 1000;
       const delayMs = Math.max(1000, triggerMs - nowMs);
       const endFormatted = new Date(endMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-      if (scheduledAlerts.has(bookingDetails.id)) {
-        clearTimeout(scheduledAlerts.get(bookingDetails.id)!);
+      if (scheduledAlerts.has(refId)) {
+        clearTimeout(scheduledAlerts.get(refId)!);
       }
 
       const alertTimer = setTimeout(async () => {
         try {
           const expiryAlert = `⚠️ SmartPark Alert: Hi ${name}, your booking for ${service} will expire in 5 minutes (at ${endFormatted})! Reference ID: ${refId}.`;
-          console.log(`[Twilio Scheduler] Dispatched 5-min expiry alert for Booking ${refId} to ${formattedPhone}`);
+          console.log(`[Twilio Scheduler] Dispatched 5-min expiry alert for Booking ${refId}.`);
           await sendSmsInternal(formattedPhone, expiryAlert, channel);
-        } catch (err: any) {
-          console.error('[Scheduled Expiry Alert Error]:', err.message);
+        } catch {
+          console.error('[Scheduled Expiry Alert Error]: SMS dispatch failed.');
         } finally {
-          scheduledAlerts.delete(bookingDetails.id!);
+          scheduledAlerts.delete(refId);
         }
       }, delayMs);
 
-      scheduledAlerts.set(bookingDetails.id, alertTimer);
+      scheduledAlerts.set(refId, alertTimer);
     }
 
-    // Save or update booking document in MongoDB database 'smart_parking'
+    // Save or update booking document in MongoDB database 'smart_parking' (strictly whitelisted fields)
     if (isMongoConnected && mongoDb) {
       try {
         const bookingCol = mongoDb.collection('booking');
@@ -821,17 +1539,23 @@ app.post(['/api/bookings', '/api/send-booking-sms'], async (req: Request, res: R
             $set: {
               id: refId,
               bookingId: refId,
+              ownerId: auth.sub,
+              ownerPhone: formattedPhone,
               serviceName: service,
               date: dateStr,
               userName: name,
               userPhone: formattedPhone,
               slotNumber: bookingDetails.slotNumber || null,
               locationName: bookingDetails.locationName || null,
+              vehiclePlate: bookingDetails.vehiclePlate || null,
+              durationHours: bookingDetails.durationHours ?? null,
+              totalAmount: bookingDetails.totalAmount ?? null,
               endTime: bookingDetails.endTime || null,
               status: 'confirmed',
               updatedAt: new Date(),
+            },
+            $setOnInsert: {
               createdAt: new Date(),
-              ...bookingDetails,
             },
           },
           { upsert: true }
@@ -850,9 +1574,9 @@ app.post(['/api/bookings', '/api/send-booking-sms'], async (req: Request, res: R
       channel: result.channel,
       confirmationMessage,
     });
-  } catch (error: any) {
-    console.error('[Twilio Booking SMS Error]:', error);
-    const errorMessage = error?.message || 'Twilio failed to dispatch confirmation SMS.';
+  } catch {
+    console.error('[Twilio Booking SMS Error]: Booking message dispatch failed.');
+    const errorMessage = 'Twilio failed to dispatch confirmation SMS.';
     return res.status(500).json({
       success: false,
       error: errorMessage,
@@ -860,8 +1584,9 @@ app.post(['/api/bookings', '/api/send-booking-sms'], async (req: Request, res: R
   }
 });
 
-// POST endpoint to schedule an automatic 5-minute expiry SMS for a parking booking
-app.post('/api/schedule-booking-alert', async (req: Request, res: Response) => {
+// POST endpoint to schedule an automatic 5-minute expiry SMS for a parking booking (Authenticated + ownership check + rate limited)
+app.post('/api/schedule-booking-alert', requireAuth, smsRateLimiter, async (req: AuthenticatedRequest, res: Response) => {
+  const auth = req.auth!;
   const {
     bookingId,
     to,
@@ -886,8 +1611,23 @@ app.post('/api/schedule-booking-alert', async (req: Request, res: Response) => {
       error: 'Missing parameters: bookingId, to, slotNumber, and endTime are required.',
     });
   }
+  if (channel !== 'sms' && channel !== 'whatsapp') {
+    return res.status(400).json({ success: false, error: 'Unsupported messaging channel.' });
+  }
+
+  const ownership = await checkBookingAndPhoneOwnership(bookingId, to, auth);
+  if (!ownership.allowed) {
+    return res.status(403).json({ success: false, error: ownership.error });
+  }
 
   const endMs = typeof endTime === 'number' ? endTime : new Date(endTime).getTime();
+  if (Number.isNaN(endMs)) {
+    return res.status(400).json({ success: false, error: 'Invalid endTime value.' });
+  }
+
+  const formattedTo = formatToE164(to);
+  bookingOwners.set(bookingId, { ownerId: auth.sub, ownerPhone: formattedTo });
+
   const nowMs = Date.now();
   const triggerMs = endMs - 5 * 60 * 1000; // 5 minutes before end
   const delayMs = Math.max(1000, triggerMs - nowMs);
@@ -905,10 +1645,10 @@ app.post('/api/schedule-booking-alert', async (req: Request, res: Response) => {
     try {
       const endFormatted = new Date(endMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       const confirmMsg = `🚗 Srinivas Institute SmartPark: Slot ${slotNumber} booked successfully at ${locationName || 'Valachil Campus'} until ${endFormatted}. You will receive an SMS alert 5 minutes before your session ends.`;
-      const confirmRes = await sendSmsInternal(to, confirmMsg, channel);
+      const confirmRes = await sendSmsInternal(formattedTo, confirmMsg, channel);
       confirmationSid = confirmRes.sid;
-    } catch (err: any) {
-      console.warn('[Twilio Confirm Warning]:', err.message);
+    } catch {
+      console.warn('[Twilio Confirm Warning]: Booking confirmation SMS failed.');
     }
   }
 
@@ -917,10 +1657,10 @@ app.post('/api/schedule-booking-alert', async (req: Request, res: Response) => {
   const alertTimer = setTimeout(async () => {
     try {
       const expiryAlertMsg = `⚠️ SmartPark Alert: Your parking session at Srinivas Institute (Slot ${slotNumber}) will expire in 5 minutes (at ${endFormatted})! Please extend via app or proceed to exit.`;
-      console.log(`[Twilio Scheduler] Firing 5-min expiry SMS for Booking ${bookingId} to ${to}`);
-      await sendSmsInternal(to, expiryAlertMsg, channel);
-    } catch (err: any) {
-      console.error('[Twilio Scheduler Alert Error]:', err.message);
+      console.log(`[Twilio Scheduler] Firing 5-min expiry SMS for Booking ${bookingId}.`);
+      await sendSmsInternal(formattedTo, expiryAlertMsg, channel);
+    } catch {
+      console.error('[Twilio Scheduler Alert Error]: SMS dispatch failed.');
     } finally {
       scheduledAlerts.delete(bookingId);
     }
@@ -928,21 +1668,91 @@ app.post('/api/schedule-booking-alert', async (req: Request, res: Response) => {
 
   scheduledAlerts.set(bookingId, alertTimer);
 
+  if (isMongoConnected && mongoDb) {
+    try {
+      await mongoDb.collection('booking').updateOne(
+        { id: bookingId },
+        {
+          $set: {
+            id: bookingId,
+            bookingId,
+            ownerId: auth.sub,
+            ownerPhone: formattedTo,
+            slotNumber,
+            locationName: locationName || 'Valachil Campus',
+            endTime: new Date(endMs).toISOString(),
+            status: 'active',
+            updatedAt: new Date(),
+          },
+          $setOnInsert: { createdAt: new Date() },
+        },
+        { upsert: true }
+      );
+    } catch {
+      // ignore non-fatal DB persistence warning
+    }
+  }
+
   console.log(`[Twilio Scheduler] Scheduled 5-min alert for booking ${bookingId} in ${(delayMs / 1000).toFixed(0)}s`);
 
   return res.status(200).json({
     success: true,
     scheduledInSeconds: Math.round(delayMs / 1000),
     confirmationSid,
-    targetPhone: formatToE164(to),
+    targetPhone: formattedTo,
     channel,
   });
 });
 
-// Cancel a scheduled alert (e.g. when user leaves or cancels)
-app.post('/api/cancel-scheduled-alert', (req: Request, res: Response) => {
+// Cancel a booking by ID (Authenticated + strict ownership enforcement)
+app.post('/api/bookings/:id/cancel', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const rawId = req.params.id;
+  const bookingId = Array.isArray(rawId) ? rawId[0] : rawId;
+  const auth = req.auth!;
+
+  if (!bookingId) {
+    return res.status(400).json({ success: false, error: 'Booking ID is required.' });
+  }
+
+  const ownership = await checkBookingAndPhoneOwnership(bookingId, undefined, auth);
+  if (!ownership.allowed) {
+    return res.status(403).json({ success: false, error: ownership.error });
+  }
+
+  if (scheduledAlerts.has(bookingId)) {
+    clearTimeout(scheduledAlerts.get(bookingId)!);
+    scheduledAlerts.delete(bookingId);
+  }
+
+  if (isMongoConnected && mongoDb) {
+    try {
+      await mongoDb.collection('booking').updateOne(
+        { id: bookingId },
+        { $set: { status: 'cancelled', updatedAt: new Date() } }
+      );
+    } catch {
+      // ignore
+    }
+  }
+
+  return res.json({ success: true, message: `Booking ${bookingId} cancelled.` });
+});
+
+// Cancel a scheduled alert (e.g. when user leaves or cancels) (Authenticated + strict ownership check)
+app.post('/api/cancel-scheduled-alert', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   const { bookingId } = req.body as { bookingId?: string };
-  if (bookingId && scheduledAlerts.has(bookingId)) {
+  const auth = req.auth!;
+
+  if (!bookingId) {
+    return res.status(400).json({ success: false, error: 'bookingId is required.' });
+  }
+
+  const ownership = await checkBookingAndPhoneOwnership(bookingId, undefined, auth);
+  if (!ownership.allowed) {
+    return res.status(403).json({ success: false, error: ownership.error });
+  }
+
+  if (scheduledAlerts.has(bookingId)) {
     clearTimeout(scheduledAlerts.get(bookingId)!);
     scheduledAlerts.delete(bookingId);
     console.log(`[Twilio Scheduler] Cancelled timer for booking ${bookingId}`);

@@ -3,8 +3,6 @@ import {
   X,
   ArrowRight,
   ArrowLeft,
-  ShieldCheck,
-  Fingerprint,
   CheckCircle2,
   Phone,
   User,
@@ -14,8 +12,9 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useParking } from '../../context/ParkingContext';
-import { SignUpData, UserProfile } from '../../types';
+import { SignUpData } from '../../types';
 import { OAuthProviderModal } from './OAuthProviderModal';
+import { requestDriverOtp, verifyDriverOtp } from '../../utils/apiClient';
 
 interface AuthPageProps {
   isOpen?: boolean;
@@ -34,7 +33,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   initialMode = 'signin',
   isPage = false,
 }) => {
-  const { loginUser, loginAsDemoUser, signupUser, demoUsers } = useParking();
+  const { loginUser, signupUser } = useParking();
 
   const [mode, setMode] = useState<'signin' | 'signup'>(initialMode);
 
@@ -47,6 +46,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   // 6-box OTP State
   const [otp, setOtp] = useState<string[]>(['', '', '', '', '', '']);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const signupOtpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [otpTimer, setOtpTimer] = useState<number>(30);
   const [canResend, setCanResend] = useState(false);
   const [otpError, setOtpError] = useState<string | null>(null);
@@ -57,9 +57,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const [signupEmail, setSignupEmail] = useState('');
   const [vehiclePlate, setVehiclePlate] = useState('');
   const [signupErrors, setSignupErrors] = useState<{ [key: string]: string }>({});
-
-  // Biometric Prompt State (shown after first login)
-  const [showBiometricPrompt, setShowBiometricPrompt] = useState(false);
+  const [signupOtp, setSignupOtp] = useState<string[]>(['', '', '', '', '', '']);
+  const [signupOtpSent, setSignupOtpSent] = useState(false);
+  const [signupOtpError, setSignupOtpError] = useState<string | null>(null);
 
   // OAuth Modal State
   const [oauthProvider, setOauthProvider] = useState<'google' | 'microsoft' | null>(null);
@@ -71,7 +71,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   // Resend OTP countdown
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>;
-    if (isOtpStep && otpTimer > 0) {
+    if ((isOtpStep || signupOtpSent) && otpTimer > 0) {
       interval = setInterval(() => {
         setOtpTimer((prev) => {
           if (prev <= 1) {
@@ -83,14 +83,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       }, 1000);
     }
     return () => clearInterval(interval);
-  }, [isOtpStep, otpTimer]);
+  }, [isOtpStep, otpTimer, signupOtpSent]);
 
-  // Reset errors when mode changes
-  useEffect(() => {
+  const switchMode = (nextMode: 'signin' | 'signup') => {
+    setMode(nextMode);
     setPhoneError(null);
     setOtpError(null);
+    setSignupOtpError(null);
     setSignupErrors({});
-  }, [mode]);
+    setSignupOtpSent(false);
+    setSignupOtp(['', '', '', '', '', '']);
+    setIsOtpStep(false);
+    setCanResend(false);
+    setOtpTimer(30);
+  };
 
   if (!isOpen) return null;
 
@@ -119,21 +125,25 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   };
 
   // 2. Handle Send OTP
-  const handleSendOtp = (e: React.FormEvent) => {
+  const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSendingOtp) return;
 
     if (!validatePhone(phoneNumber)) return;
 
     setIsSendingOtp(true);
-    setTimeout(() => {
-      setIsSendingOtp(false);
-      setIsOtpStep(true);
-      setOtpTimer(30);
-      setCanResend(false);
-      // Auto-focus first OTP field
-      setTimeout(() => otpRefs.current[0]?.focus(), 100);
-    }, 600);
+    const result = await requestDriverOtp(phoneNumber);
+    setIsSendingOtp(false);
+    if (!result.success) {
+      setOtpError(result.error || 'Unable to send a verification code. Please try again.');
+      return;
+    }
+    setOtpError(null);
+    setOtp(['', '', '', '', '', '']);
+    setOtpTimer(30);
+    setCanResend(false);
+    setIsOtpStep(true);
+    setTimeout(() => otpRefs.current[0]?.focus(), 100);
   };
 
   // 3. Handle 6-Box OTP Change
@@ -158,43 +168,37 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   };
 
   // 4. Handle Verify OTP
-  const handleVerifyOtp = (codeString?: string) => {
-    const fullCode = codeString || otp.join('');
-    if (fullCode.length < 6) {
+  const handleVerifyOtp = async () => {
+    const fullCode = otp.join('');
+    if (fullCode.length !== 6) {
       setOtpError('Enter the complete 6-digit verification code');
       return;
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      loginUser(phoneNumber);
+    const result = await verifyDriverOtp(phoneNumber, fullCode);
+    if (!result.success) {
       setIsSubmitting(false);
-      triggerSuccessConfetti();
-
-      // Check if user already enabled biometric
-      const hasBiometric = localStorage.getItem('vp_biometric_enabled');
-      if (!hasBiometric) {
-        setShowBiometricPrompt(true);
-      } else {
-        setWelcomeUser(`+91 ${phoneNumber}`);
-        setTimeout(() => {
-          setWelcomeUser(null);
-          setIsOtpStep(false);
-          handleFinish();
-        }, 1200);
-      }
-    }, 500);
-  };
-
-  // Quick auto-fill test OTP (simulates SMS auto-read)
-  const handleAutoReadSms = () => {
-    const demoCode = ['4', '4', '8', '1', '0', '2'];
-    setOtp(demoCode);
-    handleVerifyOtp('448102');
+      setOtpError(result.error || 'The verification code was rejected.');
+      return;
+    }
+    const authenticated = await loginUser(phoneNumber);
+    setIsSubmitting(false);
+    if (!authenticated) {
+      setOtpError('The verified session could not be confirmed. Please request a new code.');
+      return;
+    }
+    triggerSuccessConfetti();
+    setWelcomeUser(`+91 ${phoneNumber}`);
+    setTimeout(() => {
+      setWelcomeUser(null);
+      setIsOtpStep(false);
+      handleFinish();
+    }, 1200);
   };
 
   // 5. Handle Sign Up
-  const handleSignUpSubmit = (e: React.FormEvent) => {
+  const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
 
@@ -213,25 +217,61 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
 
     setIsSubmitting(true);
+    if (!signupOtpSent) {
+      const result = await requestDriverOtp(cleanPhone);
+      setIsSubmitting(false);
+      if (!result.success) {
+        setSignupOtpError(result.error || 'Unable to send a verification code.');
+        return;
+      }
+      setSignupOtpSent(true);
+      setSignupOtp(['', '', '', '', '', '']);
+      setSignupOtpError(null);
+      setOtpTimer(30);
+      setCanResend(false);
+      setTimeout(() => signupOtpRefs.current[0]?.focus(), 100);
+      return;
+    }
+
+    const code = signupOtp.join('');
+    if (code.length !== 6) {
+      setIsSubmitting(false);
+      setSignupOtpError('Enter the complete 6-digit verification code.');
+      return;
+    }
+
+    const verified = await verifyDriverOtp(cleanPhone, code);
+    if (!verified.success) {
+      setIsSubmitting(false);
+      setSignupOtpError(verified.error || 'The verification code was rejected.');
+      return;
+    }
+
     const newUserData: SignUpData = {
       name: fullName.trim(),
       phone: cleanPhone,
       email: signupEmail.trim() || `${cleanPhone}@visionpark.in`,
-      plateNumber: vehiclePlate.trim().toUpperCase() || 'KA 19 AB 2024',
-      vehicleNickname: vehiclePlate.trim() ? 'Registered Vehicle' : 'Default Car',
+      plateNumber: vehiclePlate.trim().toUpperCase(),
+      vehicleNickname: vehiclePlate.trim() ? 'Registered Vehicle' : 'My Vehicle',
       vehicleType: 'car',
       isEV: false,
       initialWalletBalance: 300,
       aadhaarNumber: undefined,
       isAadhaarVerified: false,
     };
-
+    const createdUser = await signupUser(newUserData);
+    setIsSubmitting(false);
+    if (!createdUser) {
+      setSignupOtpError('Phone verification could not be confirmed. Please request a new code.');
+      return;
+    }
+    triggerSuccessConfetti();
+    setWelcomeUser(createdUser.name);
     setTimeout(() => {
-      signupUser(newUserData);
-      setIsSubmitting(false);
-      triggerSuccessConfetti();
-      setShowBiometricPrompt(true);
-    }, 600);
+      setWelcomeUser(null);
+      setSignupOtpSent(false);
+      handleFinish();
+    }, 1200);
   };
 
   const handleFinish = () => {
@@ -239,41 +279,26 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     else if (onClose) onClose();
   };
 
-  // 6. Complete biometric decision
-  const handleEnableBiometric = (enable: boolean) => {
-    if (enable) {
-      localStorage.setItem('vp_biometric_enabled', 'true');
+  const handleResendOtp = async (forSignup = false) => {
+    if (isSendingOtp) return;
+    const phone = forSignup ? signupPhone : phoneNumber;
+    setIsSendingOtp(true);
+    const result = await requestDriverOtp(phone);
+    setIsSendingOtp(false);
+    if (!result.success) {
+      if (forSignup) setSignupOtpError(result.error || 'Unable to resend verification code.');
+      else setOtpError(result.error || 'Unable to resend verification code.');
+      return;
     }
-    setShowBiometricPrompt(false);
-    setWelcomeUser('Signed in');
-    setTimeout(() => {
-      setWelcomeUser(null);
-      setIsOtpStep(false);
-      handleFinish();
-    }, 800);
-  };
-
-  // 7. 1-Click Demo Login
-  const handleDemoLogin = (userId: string, userName: string) => {
-    loginAsDemoUser(userId);
-    triggerSuccessConfetti();
-    setWelcomeUser(userName);
-    setTimeout(() => {
-      setWelcomeUser(null);
-      handleFinish();
-    }, 1000);
-  };
-
-  // 8. OAuth Success
-  const handleOAuthSuccess = (oauthUser: Partial<UserProfile>) => {
-    if (oauthUser.email) loginUser(oauthUser.email);
-    else if (oauthUser.name) loginUser(oauthUser.name);
-    triggerSuccessConfetti();
-    setWelcomeUser(oauthUser.name || 'User');
-    setTimeout(() => {
-      setWelcomeUser(null);
-      handleFinish();
-    }, 1000);
+    if (forSignup) {
+      setSignupOtp(['', '', '', '', '', '']);
+      setSignupOtpError(null);
+    } else {
+      setOtp(['', '', '', '', '', '']);
+      setOtpError(null);
+    }
+    setOtpTimer(30);
+    setCanResend(false);
   };
 
   if (!isPage && !isOpen) return null;
@@ -303,47 +328,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   Signed in as {welcomeUser}
                 </p>
               </div>
-            ) : showBiometricPrompt ? (
-              /* Biometric Quick-Unlock Setup Prompt (Shown after first login) */
-              <div className="py-4 space-y-4 text-center animate-fade-in">
-                <div className="w-16 h-16 rounded-full bg-[#0E9F8E]/10 text-[#0E9F8E] dark:text-[#14B8A6] mx-auto flex items-center justify-center">
-                  <Fingerprint className="w-9 h-9" />
-                </div>
-                <div>
-                  <h4 className="text-[20px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9]">
-                    Enable fingerprint / face unlock?
-                  </h4>
-                  <p className="text-[14px] text-[#5B6B7C] dark:text-[#94A3B8] mt-1">
-                    Skip SMS OTP on your next visits and sign in instantly.
-                  </p>
-                </div>
-                <div className="space-y-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => handleEnableBiometric(true)}
-                    className="w-full min-h-[44px] py-2.5 px-4 rounded-[12px] bg-[#0E9F8E] hover:bg-[#0B7F72] text-white text-[14px] font-medium shadow-sm transition-colors"
-                  >
-                    Enable Biometric Unlock
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleEnableBiometric(false)}
-                    className="w-full min-h-[44px] py-2 text-[14px] text-[#5B6B7C] dark:text-[#94A3B8] hover:text-[#0B1F3A] dark:hover:text-[#F1F5F9]"
-                  >
-                    Maybe Later
-                  </button>
-                </div>
-              </div>
             ) : (
               <>
                 {/* 2. Segmented control: "Sign in" | "Sign up" (switching tabs, not a separate page) */}
                 <div className="grid grid-cols-2 p-1 rounded-[12px] bg-[#F5F8FA] dark:bg-[#0F172A] border border-[#DDE5EC] dark:border-[#334155]">
                   <button
                     type="button"
-                    onClick={() => {
-                      setMode('signin');
-                      setIsOtpStep(false);
-                    }}
+                    onClick={() => switchMode('signin')}
                     className={`min-h-[40px] py-2 text-[14px] font-medium rounded-[10px] transition-all ${
                       mode === 'signin'
                         ? 'bg-white dark:bg-[#1E293B] text-[#0B1F3A] dark:text-[#F1F5F9] shadow-sm'
@@ -354,10 +345,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setMode('signup');
-                      setIsOtpStep(false);
-                    }}
+                    onClick={() => switchMode('signup')}
                     className={`min-h-[40px] py-2 text-[14px] font-medium rounded-[10px] transition-all ${
                       mode === 'signup'
                         ? 'bg-white dark:bg-[#1E293B] text-[#0B1F3A] dark:text-[#F1F5F9] shadow-sm'
@@ -425,6 +413,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                             {phoneError}
                           </p>
                         )}
+                        {otpError && (
+                          <p className="text-[12px] text-[#E5484D] mt-1.5">{otpError}</p>
+                        )}
                       </div>
 
                       {/* Primary button: One primary button per screen */}
@@ -481,10 +472,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           {canResend ? (
                             <button
                               type="button"
-                              onClick={() => {
-                                setOtpTimer(30);
-                                setCanResend(false);
-                              }}
+                              onClick={() => handleResendOtp()}
+                              disabled={isSendingOtp}
                               className="text-[#0E9F8E] dark:text-[#14B8A6] font-medium hover:underline"
                             >
                               Resend OTP
@@ -494,13 +483,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           )}
                         </span>
 
-                        <button
-                          type="button"
-                          onClick={handleAutoReadSms}
-                          className="text-[#0E9F8E] dark:text-[#14B8A6] font-medium hover:underline"
-                        >
-                          Auto-read SMS code
-                        </button>
                       </div>
 
                       {/* Single Primary Button */}
@@ -586,6 +568,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           onChange={(e) => {
                             setSignupPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
                             setSignupErrors((prev) => ({ ...prev, phone: '' }));
+                            setSignupOtpSent(false);
+                            setSignupOtp(['', '', '', '', '', '']);
+                            setSignupOtpError(null);
                           }}
                           placeholder="10-digit mobile number"
                           className="w-full bg-transparent text-[14px] text-[#0B1F3A] dark:text-[#F1F5F9] focus:outline-none"
@@ -596,7 +581,64 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                       {signupErrors.phone && (
                         <p className="text-[12px] text-[#E5484D] mt-1">{signupErrors.phone}</p>
                       )}
+                      {signupOtpError && !signupOtpSent && (
+                        <p className="text-[12px] text-[#E5484D] mt-1">{signupOtpError}</p>
+                      )}
                     </div>
+
+                    {signupOtpSent && (
+                      <div className="space-y-2">
+                        <label className="block text-[14px] font-medium text-[#0B1F3A] dark:text-[#F1F5F9] text-center">
+                          Verify your phone number
+                        </label>
+                        <div className="flex justify-between gap-1.5 sm:gap-2">
+                          {signupOtp.map((digit, idx) => (
+                            <input
+                              key={idx}
+                              ref={(element) => { signupOtpRefs.current[idx] = element; }}
+                              type="tel"
+                              inputMode="numeric"
+                              maxLength={1}
+                              value={digit}
+                              onChange={(e) => {
+                                const nextDigit = e.target.value.replace(/\D/g, '').slice(-1);
+                                setSignupOtp((previous) => {
+                                  const updated = [...previous];
+                                  updated[idx] = nextDigit;
+                                  return updated;
+                                });
+                                setSignupOtpError(null);
+                                if (nextDigit && idx < 5) signupOtpRefs.current[idx + 1]?.focus();
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Backspace' && !signupOtp[idx] && idx > 0) {
+                                  signupOtpRefs.current[idx - 1]?.focus();
+                                }
+                              }}
+                              className="w-10 h-11 sm:w-12 sm:h-12 text-center text-[18px] font-medium rounded-[12px] border border-[#DDE5EC] dark:border-[#334155] bg-[#F5F8FA] dark:bg-[#0F172A] text-[#0B1F3A] dark:text-[#F1F5F9] focus:outline-none focus:border-[#0E9F8E] focus:ring-1 focus:ring-[#0E9F8E]"
+                              aria-label={`Verification digit ${idx + 1}`}
+                            />
+                          ))}
+                        </div>
+                        {signupOtpError && (
+                          <p className="text-[12px] text-[#E5484D] text-center">{signupOtpError}</p>
+                        )}
+                        <div className="text-center text-[12px] text-[#5B6B7C] dark:text-[#94A3B8]">
+                          {canResend ? (
+                            <button
+                              type="button"
+                              onClick={() => handleResendOtp(true)}
+                              disabled={isSendingOtp}
+                              className="text-[#0E9F8E] dark:text-[#14B8A6] font-medium hover:underline"
+                            >
+                              {isSendingOtp ? 'Sending code...' : 'Resend verification code'}
+                            </button>
+                          ) : (
+                            `Resend code in ${otpTimer}s`
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Email (Optional) */}
                     <div>
@@ -641,11 +683,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                       {isSubmitting ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Creating account...</span>
+                          <span>{signupOtpSent ? 'Verifying phone...' : 'Sending verification code...'}</span>
                         </>
                       ) : (
                         <>
-                          <span>Create account</span>
+                          <span>{signupOtpSent ? 'Verify & create account' : 'Verify phone & continue'}</span>
                           <ArrowRight className="w-4 h-4" />
                         </>
                       )}
@@ -707,10 +749,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                       New here?{' '}
                       <button
                         type="button"
-                        onClick={() => {
-                          setMode('signup');
-                          setIsOtpStep(false);
-                        }}
+                        onClick={() => switchMode('signup')}
                         className="text-[#0E9F8E] dark:text-[#14B8A6] font-medium hover:underline"
                       >
                         Create account
@@ -721,10 +760,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                       Already have an account?{' '}
                       <button
                         type="button"
-                        onClick={() => {
-                          setMode('signin');
-                          setIsOtpStep(false);
-                        }}
+                        onClick={() => switchMode('signin')}
                         className="text-[#0E9F8E] dark:text-[#14B8A6] font-medium hover:underline"
                       >
                         Sign in
@@ -766,7 +802,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           provider={oauthProvider}
           isOpen={Boolean(oauthProvider)}
           onClose={() => setOauthProvider(null)}
-          onSelectAccount={handleOAuthSuccess}
         />
       </div>
     );
@@ -792,7 +827,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         provider={oauthProvider}
         isOpen={Boolean(oauthProvider)}
         onClose={() => setOauthProvider(null)}
-        onSelectAccount={handleOAuthSuccess}
       />
     </>
   );

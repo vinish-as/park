@@ -1,3 +1,5 @@
+import { buildApiUrl, getAuthHeaders } from './apiClient';
+
 export interface SendSMSParams {
   to: string;
   message: string;
@@ -34,8 +36,17 @@ export interface BookingSMSPayload {
   userName: string;
 }
 
+function getApiEndpoints(path: string): string[] {
+  const primary = buildApiUrl(path);
+  // Only fall back to http://localhost:5001 in local development mode
+  if (import.meta.env.DEV && !primary.startsWith('http')) {
+    return [primary, `http://localhost:5001${path}`];
+  }
+  return [primary];
+}
+
 /**
- * Sends an SMS directly to the recipient phone number via Twilio Express Gateway.
+ * Sends an SMS directly to the recipient phone number via Twilio Express Gateway (Admin authenticated).
  */
 export async function sendTwilioSMS(params: SendSMSParams): Promise<SendSMSResponse> {
   const payload = {
@@ -43,7 +54,7 @@ export async function sendTwilioSMS(params: SendSMSParams): Promise<SendSMSRespo
     message: params.message.trim(),
   };
 
-  const endpoints = ['/api/send-sms', 'http://localhost:5001/api/send-sms'];
+  const endpoints = getApiEndpoints('/api/send-sms');
   let lastError = 'Unable to connect to SMS Gateway';
 
   for (const endpoint of endpoints) {
@@ -52,7 +63,9 @@ export async function sendTwilioSMS(params: SendSMSParams): Promise<SendSMSRespo
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...getAuthHeaders(true),
         },
+        cache: 'no-store',
         body: JSON.stringify(payload),
       });
 
@@ -84,13 +97,12 @@ export async function sendTwilioSMS(params: SendSMSParams): Promise<SendSMSRespo
 
   return {
     success: false,
-    error: `${lastError}. Ensure the backend server is running on port 5001 (npm run server).`,
+    error: `${lastError}. Ensure backend server (port 5001) and its Cloudflare tunnel are active.`,
   };
 }
 
 /**
  * Dispatches an automated SMS confirmation message upon completing a booking via /api/bookings.
- * Format: "Hi [userName], your booking for [bookingDetails.serviceName] on [bookingDetails.date] is confirmed! Reference ID: [bookingDetails.id]."
  */
 export async function sendBookingConfirmationSMS(payload: BookingSMSPayload): Promise<{
   success: boolean;
@@ -98,7 +110,7 @@ export async function sendBookingConfirmationSMS(payload: BookingSMSPayload): Pr
   message?: string;
   error?: string;
 }> {
-  const endpoints = ['/api/bookings', 'http://localhost:5001/api/bookings'];
+  const endpoints = getApiEndpoints('/api/bookings');
   let lastError = 'Unable to connect to booking SMS gateway';
 
   for (const endpoint of endpoints) {
@@ -107,7 +119,9 @@ export async function sendBookingConfirmationSMS(payload: BookingSMSPayload): Pr
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...getAuthHeaders(false),
         },
+        cache: 'no-store',
         body: JSON.stringify(payload),
       });
 
@@ -153,7 +167,7 @@ export async function scheduleBookingAlert(params: ScheduleAlertParams): Promise
   targetPhone?: string;
   error?: string;
 }> {
-  const endpoints = ['/api/schedule-booking-alert', 'http://localhost:5001/api/schedule-booking-alert'];
+  const endpoints = getApiEndpoints('/api/schedule-booking-alert');
   let lastError = 'Unable to connect to backend scheduler';
 
   for (const endpoint of endpoints) {
@@ -162,7 +176,9 @@ export async function scheduleBookingAlert(params: ScheduleAlertParams): Promise
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...getAuthHeaders(false),
         },
+        cache: 'no-store',
         body: JSON.stringify(params),
       });
 
@@ -203,13 +219,37 @@ export async function scheduleBookingAlert(params: ScheduleAlertParams): Promise
  */
 export async function cancelScheduledAlert(bookingId: string) {
   try {
-    await fetch('/api/cancel-scheduled-alert', {
+    await fetch(buildApiUrl('/api/cancel-scheduled-alert'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(false),
+      },
+      cache: 'no-store',
       body: JSON.stringify({ bookingId }),
     });
   } catch {
     // Ignore error
+  }
+}
+
+/**
+ * Cancel a booking on the backend server (enforces booking ownership)
+ */
+export async function cancelBackendBooking(bookingId: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch(buildApiUrl(`/api/bookings/${encodeURIComponent(bookingId)}/cancel`), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders(false),
+      },
+      cache: 'no-store',
+    });
+    const data = await res.json().catch(() => ({}));
+    return res.ok ? { success: true } : { success: false, error: data?.error || `Error ${res.status}` };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Network error' };
   }
 }
 
@@ -223,8 +263,15 @@ export async function checkServerStatus(): Promise<{
   error?: string;
 }> {
   try {
-    const res = await fetch('/api/status', { method: 'GET' });
-    if (res.ok) {
+    const res = await fetch(buildApiUrl('/api/status'), {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        ...getAuthHeaders(true),
+      },
+      cache: 'no-store',
+    });
+    if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
       const text = await res.text();
       const data = text ? JSON.parse(text) : {};
       return {
@@ -238,4 +285,3 @@ export async function checkServerStatus(): Promise<{
     return { online: false, error: err.message };
   }
 }
-

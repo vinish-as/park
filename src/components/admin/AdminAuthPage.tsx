@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck,
-  Lock,
   Mail,
   Eye,
   EyeOff,
@@ -10,11 +9,10 @@ import {
   ShieldAlert,
   Smartphone,
   KeyRound,
-  CheckCircle2,
-  Clock,
   Loader2,
 } from 'lucide-react';
 import { useParking } from '../../context/ParkingContext';
+import { clearAdminSession, requestAdminChallenge, verifyAdmin2FA } from '../../utils/apiClient';
 
 interface AdminAuthPageProps {
   onSwitchToDriver?: () => void;
@@ -37,6 +35,8 @@ export const AdminAuthPage: React.FC<AdminAuthPageProps> = ({
   // Step 2: 2FA / Authenticator Code
   const [isSecondStep, setIsSecondStep] = useState(false);
   const [authCode, setAuthCode] = useState('');
+  const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [challengeMessage, setChallengeMessage] = useState<string | null>(null);
 
   // Status & Lockout State
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -95,7 +95,7 @@ export const AdminAuthPage: React.FC<AdminAuthPageProps> = ({
   };
 
   // Step 1 Submission: Validate password and advance to 2-step verification
-  const handlePrimarySignIn = (e: React.FormEvent) => {
+  const handlePrimarySignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isLockedOut || isSubmitting) return;
 
@@ -106,46 +106,57 @@ export const AdminAuthPage: React.FC<AdminAuthPageProps> = ({
 
     setErrorMessage(null);
     setIsSubmitting(true);
-
-    setTimeout(() => {
-      setIsSubmitting(false);
-
-      // Verify email & password first
-      const res = loginAdmin(emailInput.trim(), passwordInput);
-      if (res.success || (res.admin && res.admin.password === passwordInput)) {
-        // Proceed to Step 2: Authenticator Code
-        setIsSecondStep(true);
-      } else {
-        recordFailedAttempt(res.message);
-      }
-    }, 450);
+    const result = await requestAdminChallenge(emailInput.trim(), passwordInput);
+    setIsSubmitting(false);
+    if (!result.success || !result.challengeId) {
+      recordFailedAttempt(result.error || 'Unable to verify administrator credentials.');
+      return;
+    }
+    setChallengeId(result.challengeId);
+    setChallengeMessage(result.message || 'A verification code has been requested.');
+    setPasswordInput('');
+    setAuthCode('');
+    setIsSecondStep(true);
   };
 
   // Step 2 Submission: Verify Authenticator code
-  const handleVerify2FACode = (e: React.FormEvent) => {
+  const handleVerify2FACode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isLockedOut || isSubmitting) return;
 
-    if (authCode.trim().length < 6) {
+    if (!/^\d{6}$/.test(authCode.trim())) {
       setErrorMessage('Enter the complete 6-digit authenticator code.');
       return;
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
+    if (!challengeId) {
       setIsSubmitting(false);
+      setErrorMessage('The verification challenge is missing. Please sign in again.');
+      setIsSecondStep(false);
+      return;
+    }
 
-      // Verify and finalize admin login
-      const res = loginAdmin(emailInput.trim(), passwordInput);
-      if (res.success) {
-        // Clear failed attempts upon successful login
-        localStorage.removeItem('vp_admin_failed_attempts');
-        localStorage.removeItem('vp_admin_locked_until');
-        if (onSuccess) onSuccess();
-      } else {
-        recordFailedAttempt('Invalid authenticator code.');
-      }
-    }, 400);
+    const result = await verifyAdmin2FA(challengeId, emailInput.trim(), authCode.trim());
+    if (!result.success || !result.admin) {
+      setIsSubmitting(false);
+      recordFailedAttempt(result.error || 'Invalid authenticator code.');
+      return;
+    }
+
+    const authenticated = await loginAdmin(result.admin);
+    setIsSubmitting(false);
+    if (!authenticated) {
+      clearAdminSession();
+      setErrorMessage('The administrator session could not be verified. Please sign in again.');
+      setIsSecondStep(false);
+      setChallengeId(null);
+      return;
+    }
+
+    localStorage.removeItem('vp_admin_failed_attempts');
+    localStorage.removeItem('vp_admin_locked_until');
+    if (onSuccess) onSuccess();
   };
 
   return (
@@ -230,7 +241,8 @@ export const AdminAuthPage: React.FC<AdminAuthPageProps> = ({
               </label>
               <div className="relative flex items-center rounded-[12px] border border-[#334155] bg-[#0F172A] px-3.5 py-2.5 focus-within:border-[#F5A524] focus-within:ring-1 focus-within:ring-[#F5A524]">
                 <input
-                  type="email"
+                  type="text"
+                  autoComplete="username"
                   value={emailInput}
                   onChange={(e) => {
                     setEmailInput(e.target.value);
@@ -319,7 +331,7 @@ export const AdminAuthPage: React.FC<AdminAuthPageProps> = ({
                 Two-Factor Security Verification
               </h4>
               <p className="text-[12px] text-[#94A3B8]">
-                Enter the 6-digit code from your authenticator app or SMS token.
+                {challengeMessage || 'Enter the 6-digit security code.'}
               </p>
             </div>
 
@@ -343,18 +355,6 @@ export const AdminAuthPage: React.FC<AdminAuthPageProps> = ({
               />
             </div>
 
-            {/* Auto-fill test code simulation */}
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="text-[#94A3B8]">Auto 2FA Token:</span>
-              <button
-                type="button"
-                onClick={() => setAuthCode('892144')}
-                className="text-[#F5A524] hover:underline font-mono"
-              >
-                Auto-fill: 892144
-              </button>
-            </div>
-
             <button
               type="submit"
               disabled={isLockedOut || isSubmitting}
@@ -372,7 +372,12 @@ export const AdminAuthPage: React.FC<AdminAuthPageProps> = ({
 
             <button
               type="button"
-              onClick={() => setIsSecondStep(false)}
+              onClick={() => {
+                setIsSecondStep(false);
+                setChallengeId(null);
+                setChallengeMessage(null);
+                setAuthCode('');
+              }}
               className="w-full text-center text-[12px] text-[#94A3B8] hover:text-[#F1F5F9]"
             >
               ← Back to credentials

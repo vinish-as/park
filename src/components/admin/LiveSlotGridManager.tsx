@@ -4,7 +4,8 @@ import { SlotStatus, ParkingSlot } from '../../types';
 import { Zap, Car, Bike, Wrench, CheckCircle2, RefreshCw, X, Layers } from 'lucide-react';
 
 export const LiveSlotGridManager: React.FC = () => {
-  const { activeLocation, toggleSlotStatus } = useParking();
+  const { activeLocation, toggleSlotStatus, cameraState, isMongoConnected } = useParking();
+  const isLiveTelemetry = cameraState.connected || isMongoConnected;
   const [selectedFloorIdx, setSelectedFloorIdx] = useState(0);
   const [inspectedSlot, setInspectedSlot] = useState<ParkingSlot | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | 'available' | 'occupied' | 'reserved'>('all');
@@ -41,10 +42,23 @@ export const LiveSlotGridManager: React.FC = () => {
               {activeLocation.name} · Tap any slot to inspect or toggle
             </p>
           </div>
-          <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-[6px] bg-[#0F172A] border border-[#334155] text-[#F5A524]">
-            {filteredSlots.length} slots
-          </span>
+          <div className="flex items-center gap-1.5">
+            {!isLiveTelemetry && (
+              <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded-[6px] bg-[#EF4444]/15 border border-[#EF4444]/30 text-[#EF4444]">
+                Offline
+              </span>
+            )}
+            <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-[6px] bg-[#0F172A] border border-[#334155] text-[#F5A524]">
+              {filteredSlots.length} slots
+            </span>
+          </div>
         </div>
+
+        {!isLiveTelemetry && activeLocation.id === 'loc-sit' && (
+          <div className="px-3 py-2 rounded-[10px] bg-[#EF4444]/10 border border-[#EF4444]/30 text-[#EF4444] text-[11px]">
+            Live camera &amp; MongoDB telemetry unavailable. Displaying local cached slot state.
+          </div>
+        )}
 
         {/* Floor Selection Tabs */}
         {activeLocation.floors.length > 1 && (

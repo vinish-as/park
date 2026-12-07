@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ParkingLocation } from '../../types';
 import { Compass, Layers } from 'lucide-react';
+import { useParking } from '../../context/ParkingContext';
 
 interface InteractiveParkingMapProps {
   locations: ParkingLocation[];
@@ -19,6 +20,8 @@ export const InteractiveParkingMap: React.FC<InteractiveParkingMapProps> = ({
   activeDestination = null,
   className = '',
 }) => {
+  const { cameraState, isMongoConnected } = useParking();
+  const isLiveTelemetry = cameraState.connected || isMongoConnected;
   const [zoomLevel, setZoomLevel] = useState(1);
   const [viewMode, setViewMode] = useState<'standard' | 'satellite'>('standard');
 
@@ -158,18 +161,23 @@ export const InteractiveParkingMap: React.FC<InteractiveParkingMapProps> = ({
               <text
                 x="22"
                 y="79"
-                fill={viewMode === 'standard' ? '#5B6B7C' : '#94A3B8'}
+                fill={isLiveTelemetry ? (viewMode === 'standard' ? '#5B6B7C' : '#94A3B8') : '#E5484D'}
                 fontSize="7"
                 fontWeight="600"
                 fontFamily="Inter, sans-serif"
               >
-                LIVE PARKING SLOTS
+                {isLiveTelemetry ? 'LIVE PARKING SLOTS' : 'OFFLINE · NO LIVE FEED'}
               </text>
 
               {/* Slot grid */}
               {sitSlots.slice(0, 10).map((s, idx) => {
-                const sColor =
-                  s.status === 'available' ? '#0E9F8E' : s.status === 'reserved' ? '#F5A524' : '#E5484D';
+                const sColor = !isLiveTelemetry
+                  ? '#94A3B8'
+                  : s.status === 'available'
+                  ? '#0E9F8E'
+                  : s.status === 'reserved'
+                  ? '#F5A524'
+                  : '#E5484D';
                 const col = idx % 5;
                 const row = Math.floor(idx / 5);
                 const sX = 18 + col * 36;
@@ -209,7 +217,7 @@ export const InteractiveParkingMap: React.FC<InteractiveParkingMapProps> = ({
                       fontWeight="600"
                       fontFamily="Inter, sans-serif"
                     >
-                      {s.status === 'available' ? 'FREE' : s.status === 'reserved' ? 'RSVD' : 'FULL'}
+                      {!isLiveTelemetry ? 'N/A' : s.status === 'available' ? 'FREE' : s.status === 'reserved' ? 'RSVD' : 'FULL'}
                     </text>
                     <text
                       x="16.5"
@@ -219,7 +227,7 @@ export const InteractiveParkingMap: React.FC<InteractiveParkingMapProps> = ({
                       fontSize="4.5"
                       fontFamily="Inter, sans-serif"
                     >
-                      LIVE
+                      {isLiveTelemetry ? 'LIVE' : 'OFFLINE'}
                     </text>
                   </g>
                 );
@@ -324,7 +332,8 @@ export const InteractiveParkingMap: React.FC<InteractiveParkingMapProps> = ({
         {locations.map((loc) => {
           const pt = mapPoints.find((p) => p.id === loc.id) || { x: 400, y: 300 };
           const availCount = getAvailableSlotsCount(loc);
-          const statusBg = getStatusColor(availCount);
+          const isSitOffline = loc.id === 'loc-sit' && !isLiveTelemetry;
+          const statusBg = isSitOffline ? '#94A3B8' : getStatusColor(availCount);
           const isSelected = selectedLocation?.id === loc.id;
 
           return (
@@ -380,7 +389,7 @@ export const InteractiveParkingMap: React.FC<InteractiveParkingMapProps> = ({
                   fill="#0B1F3A"
                   fontFamily="Inter, sans-serif"
                 >
-                  {availCount > 0 ? `${availCount} free` : 'FULL'}
+                  {isSitOffline ? 'Offline' : availCount > 0 ? `${availCount} free` : 'FULL'}
                 </text>
                 <text
                   x="18"

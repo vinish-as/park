@@ -1,7 +1,11 @@
+import { buildApiUrl, getAuthHeaders, isInsecureUrlForHttps } from './apiClient';
+
 /**
  * SmartPark Python AI Camera & Flask Gateway Service
- * Connects directly to the live YOLOv8 + ByteTrack + EasyOCR detection server
- * running at http://127.0.0.1:5000 or http://10.75.109.66:5000
+ * Connects to the live YOLOv8 + ByteTrack + EasyOCR detection server:
+ * - Local dev: via Vite proxy (/camera-api -> http://127.0.0.1:5000)
+ * - Production (Vercel): via same-origin Vercel rewrite (/camera-api -> Cloudflare Tunnel)
+ *   or optional VITE_CAMERA_API_URL override.
  */
 
 export interface CameraSlotItem {
@@ -41,28 +45,52 @@ export const DEFAULT_LAN_URL = 'http://10.75.109.66:5000';
 export const DEFAULT_LOCAL_URL = 'http://127.0.0.1:5000';
 
 /**
- * Get current configured camera endpoint
+ * Get configured default camera endpoint based on environment
  */
-export function getCameraUrl(): string {
-  if (typeof window !== 'undefined') {
-    const saved = localStorage.getItem(STORAGE_KEY_CAMERA_URL);
-    if (saved && saved.trim()) return saved.trim();
+export function getDefaultCameraEndpoint(): string {
+  const envUrl = (import.meta.env.VITE_CAMERA_API_URL || '').trim().replace(/\/+$/, '');
+  if (envUrl && !isInsecureUrlForHttps(envUrl)) {
+    return envUrl;
   }
   return DEFAULT_PROXY_ENDPOINT;
 }
 
 /**
- * Persist custom camera URL (e.g. LAN IP or proxy)
+ * Get current configured camera endpoint, clearing stale insecure URLs on HTTPS
+ */
+export function getCameraUrl(): string {
+  if (typeof window !== 'undefined') {
+    const saved = localStorage.getItem(STORAGE_KEY_CAMERA_URL);
+    if (saved && saved.trim()) {
+      const cleaned = saved.trim().replace(/\/+$/, '');
+      if (isInsecureUrlForHttps(cleaned)) {
+        // Remove stale http://localhost or LAN URL when running on Vercel HTTPS
+        localStorage.removeItem(STORAGE_KEY_CAMERA_URL);
+      } else {
+        return cleaned;
+      }
+    }
+  }
+  return getDefaultCameraEndpoint();
+}
+
+/**
+ * Persist custom camera URL (e.g. LAN IP, tunnel URL, or proxy)
  */
 export function setCameraUrl(url: string): void {
   if (typeof window !== 'undefined') {
-    const trimmed = (url || '').trim();
-    if (!trimmed || trimmed === DEFAULT_PROXY_ENDPOINT) {
+    const trimmed = (url || '').trim().replace(/\/+$/, '');
+    const defaultEndpoint = getDefaultCameraEndpoint();
+    if (!trimmed || trimmed === defaultEndpoint || isInsecureUrlForHttps(trimmed)) {
       localStorage.removeItem(STORAGE_KEY_CAMERA_URL);
     } else {
       localStorage.setItem(STORAGE_KEY_CAMERA_URL, trimmed);
     }
   }
+}
+
+function isValidCameraPayload(json: any): json is CameraStatusPayload {
+  return Boolean(json && typeof json === 'object' && (Array.isArray(json.slots) || json.car));
 }
 
 /**
@@ -75,7 +103,10 @@ export async function fetchCameraStatus(overrideUrl?: string): Promise<{
   error?: string;
 }> {
   const targetBase = (overrideUrl || getCameraUrl()).replace(/\/+$/, '');
-  const url = `${targetBase}/api/status`;
+  const useBackendGateway = !overrideUrl && targetBase === DEFAULT_PROXY_ENDPOINT;
+  const url = useBackendGateway
+    ? buildApiUrl('/api/camera/status')
+    : `${targetBase}/api/status`;
   const startTime = Date.now();
 
   try {
@@ -84,7 +115,11 @@ export async function fetchCameraStatus(overrideUrl?: string): Promise<{
 
     const res = await fetch(url, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        ...(useBackendGateway ? getAuthHeaders(true) : {}),
+      },
+      cache: 'no-store',
       signal: controller.signal,
     });
     clearTimeout(timeoutId);
@@ -99,12 +134,25 @@ export async function fetchCameraStatus(overrideUrl?: string): Promise<{
       };
     }
 
-    const json = (await res.json()) as CameraStatusPayload;
-    if (!json || (!json.slots && !json.car)) {
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
       return {
         success: false,
         latencyMs,
-        error: 'Invalid response format from camera server',
+        error: 'Camera endpoint returned non-JSON response (check tunnel/proxy)',
+      };
+    }
+
+    const response = await res.json();
+    const json = useBackendGateway ? response?.data : response;
+    if (
+      (useBackendGateway && !response?.success) ||
+      !isValidCameraPayload(json)
+    ) {
+      return {
+        success: false,
+        latencyMs,
+        error: response?.error || 'Invalid response format from camera server',
       };
     }
 
@@ -116,19 +164,22 @@ export async function fetchCameraStatus(overrideUrl?: string): Promise<{
   } catch (err: any) {
     const latencyMs = Date.now() - startTime;
 
-    // If using direct URL and failed, fallback attempt via Vite proxy
-    if (!overrideUrl && targetBase !== DEFAULT_PROXY_ENDPOINT) {
+    // Only attempt Vite dev proxy fallback in local development when using a custom URL
+    if (import.meta.env.DEV && !overrideUrl && targetBase !== DEFAULT_PROXY_ENDPOINT) {
       try {
         const fallbackRes = await fetch(`${DEFAULT_PROXY_ENDPOINT}/api/status`, {
           headers: { Accept: 'application/json' },
+          cache: 'no-store',
         });
-        if (fallbackRes.ok) {
-          const fallbackJson = (await fallbackRes.json()) as CameraStatusPayload;
-          return {
-            success: true,
-            data: fallbackJson,
-            latencyMs: Date.now() - startTime,
-          };
+        if (fallbackRes.ok && (fallbackRes.headers.get('content-type') || '').includes('application/json')) {
+          const fallbackJson = await fallbackRes.json();
+          if (isValidCameraPayload(fallbackJson)) {
+            return {
+              success: true,
+              data: fallbackJson,
+              latencyMs: Date.now() - startTime,
+            };
+          }
         }
       } catch {
         // silent fallback error
@@ -138,7 +189,10 @@ export async function fetchCameraStatus(overrideUrl?: string): Promise<{
     return {
       success: false,
       latencyMs,
-      error: err?.name === 'AbortError' ? 'Camera connection timed out' : (err?.message || 'Failed to reach camera server'),
+      error:
+        err?.name === 'AbortError'
+          ? 'Camera connection timed out'
+          : err?.message || 'Failed to reach camera server',
     };
   }
 }
@@ -152,6 +206,14 @@ export async function testCameraConnection(urlToTest: string): Promise<{
   payload?: CameraStatusPayload;
   latencyMs: number;
 }> {
+  if (isInsecureUrlForHttps(urlToTest)) {
+    return {
+      success: false,
+      latencyMs: 0,
+      message: 'Blocked: HTTPS app cannot connect to insecure http:// URLs. Use Cloud Tunnel (/camera-api) or an https:// tunnel URL.',
+    };
+  }
+
   const result = await fetchCameraStatus(urlToTest);
   if (result.success && result.data) {
     const carInfo = result.data.car;
@@ -167,6 +229,6 @@ export async function testCameraConnection(urlToTest: string): Promise<{
   return {
     success: false,
     latencyMs: result.latencyMs,
-    message: result.error || 'Connection failed. Please ensure the python server (test.py) is running.',
+    message: result.error || 'Connection failed. Please verify the camera server and Cloudflare tunnel are running.',
   };
 }
